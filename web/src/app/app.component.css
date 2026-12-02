@@ -1,0 +1,11 @@
+header {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 12px 24px;
+  background: var(--chinh);
+  color: #fff;
+}
+.logo { font-weight: 700; font-size: 1.1rem; }
+nav a { color: #ccfbf1; text-decoration: none; padding: 4px 8px; border-radius: 4px; }
+nav a.dang { background: rgba(255, 255, 255, .15); color: #fff; }

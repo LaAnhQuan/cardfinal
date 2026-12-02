@@ -1,0 +1,127 @@
+<section class="the">
+  <div class="the-dong">
+    <div>
+      <div class="nhan">Thẻ trên đầu đọc</div>
+      <div class="ma-the">{{ trangThai()?.maThe ?? '—' }}</div>
+    </div>
+    <span class="nhan-trang-thai tt-{{ tt() }}">{{ tenTrangThai() }}</span>
+  </div>
+
+  @if (trangThai(); as t) {
+    @if (t.trangThai > 0) {
+      <div class="so-lan">
+        <span>PIN còn <b>{{ t.lanPin }}</b>/5 lần</span>
+        <span>PUK còn <b>{{ t.lanPuk }}</b>/10 lần</span>
+        <span>{{ daXacThuc() ? '🔓 Đã nhập PIN' : '🔒 Chưa nhập PIN' }}</span>
+      </div>
+    }
+    <div class="che-do">Kết nối: {{ t.cheDo }}</div>
+  }
+
+  <div class="nut-dong">
+    <button type="button" class="phu" (click)="lamMoi()" [disabled]="dangChay()">Đọc lại thẻ</button>
+    <button type="button" class="phu" (click)="rutThe()" [disabled]="dangChay()">Rút thẻ &amp; cắm lại</button>
+    <button type="button" class="phu" (click)="theMoi()" [disabled]="dangChay()">Đổi thẻ trắng mới</button>
+  </div>
+</section>
+
+@if (thongBao(); as tb) {
+  <div class="thong-bao" [class.loi]="tb.loai === 'loi'" role="status">{{ tb.noiDung }}</div>
+}
+
+@if (phatHanhXong(); as kq) {
+  <section class="phieu">
+    <h2>Phiếu cấp thẻ {{ kq.maThe }}</h2>
+    <p>Chỉ hiện <b>một lần</b>. In hoặc chép cho khách rồi bấm "Đã giao cho khách".</p>
+    <div class="phieu-so">
+      <div><span class="nhan">PIN tạm</span><span class="so">{{ kq.pinTam }}</span></div>
+      <div><span class="nhan">PUK (giữ kín, dùng khi quên PIN)</span><span class="so">{{ kq.puk }}</span></div>
+    </div>
+    <button type="button" (click)="phatHanhXong.set(null)">Đã giao cho khách</button>
+  </section>
+}
+
+@if (tt() === 0) {
+  <section>
+    <h2>1. Phát hành thẻ</h2>
+    <form (ngSubmit)="phatHanh()" class="hang">
+      <label>Mã thẻ
+        <input name="maThe" [(ngModel)]="maThe" maxlength="8" placeholder="EV000001" autocomplete="off">
+      </label>
+      <button type="submit" data-test="phat-hanh" [disabled]="dangChay()">Phát hành</button>
+    </form>
+    <p class="goi-y">Thẻ tự sinh PIN tạm 6 số và PUK 12 số. Khách phải đổi PIN tạm trước khi dùng.</p>
+  </section>
+}
+
+@if (tt() === 4) {
+  <section><p>Thẻ đã khóa vĩnh viễn. Cấp thẻ mới cho khách.</p></section>
+}
+
+@if (tt() >= 1 && tt() <= 3) {
+  <div class="luoi">
+    <section>
+      <h2>2. Kiểm tra PIN</h2>
+      <form (ngSubmit)="xacThuc()" class="hang">
+        <label>PIN
+          <input name="pin" type="password" inputmode="numeric" maxlength="6" [(ngModel)]="pin" autocomplete="off">
+        </label>
+        <button type="submit" data-test="xac-thuc" [disabled]="dangChay()">Kiểm tra</button>
+      </form>
+      <p class="goi-y">Sai 5 lần thì thẻ khóa PIN; chỉ PUK mở được.</p>
+    </section>
+
+    @if (tt() <= 2) {
+      <section>
+        <h2>3. Đổi PIN</h2>
+        @if (!daXacThuc()) { <p class="goi-y">Cần kiểm tra PIN trước.</p> }
+        <form (ngSubmit)="doiPin()">
+          <label>PIN cũ
+            <input name="pinCu" type="password" inputmode="numeric" maxlength="6" [(ngModel)]="pinCu" autocomplete="off">
+          </label>
+          <label>PIN mới
+            <input name="pinMoi" type="password" inputmode="numeric" maxlength="6" [(ngModel)]="pinMoi" autocomplete="off">
+          </label>
+          <label>Nhập lại PIN mới
+            <input name="pinMoi2" type="password" inputmode="numeric" maxlength="6" [(ngModel)]="pinMoi2" autocomplete="off">
+          </label>
+          <button type="submit" [disabled]="dangChay()">Đổi PIN</button>
+        </form>
+      </section>
+    }
+
+    <section>
+      <h2>4. Quên PIN: mở khóa bằng PUK</h2>
+      <form (ngSubmit)="moKhoa()">
+        <label>PUK (12 số)
+          <input name="puk" type="password" inputmode="numeric" maxlength="12" [(ngModel)]="puk" autocomplete="off">
+        </label>
+        <label>PIN mới
+          <input name="pinMoiPuk" type="password" inputmode="numeric" maxlength="6" [(ngModel)]="pinMoiPuk" autocomplete="off">
+        </label>
+        <button type="submit" [disabled]="dangChay()">Mở khóa</button>
+      </form>
+      <p class="goi-y">Sai PUK 10 lần thì thẻ khóa vĩnh viễn.</p>
+    </section>
+  </div>
+
+  @if (tt() <= 2) {
+    <section>
+      <h2>5. Hồ sơ trên thẻ</h2>
+      @if (!daXacThuc()) { <p class="goi-y">Cần kiểm tra PIN trước.</p> }
+      <form (ngSubmit)="ghiHoSo()" class="ho-so">
+        @for (f of truongHoSo; track f.ten) {
+          <label>{{ f.nhan }}
+            <input [name]="f.ten" [(ngModel)]="hoSo[f.ten]" [placeholder]="f.goiY" autocomplete="off">
+            <small [class.qua]="soByte(hoSo[f.ten]) > f.toiDa">{{ soByte(hoSo[f.ten]) }}/{{ f.toiDa }} byte</small>
+          </label>
+        }
+        <div class="nut-dong">
+          <button type="submit" [disabled]="dangChay()">Ghi lên thẻ</button>
+          <button type="button" class="phu" (click)="docHoSo()" [disabled]="dangChay() || tt() !== 2">Đọc từ thẻ</button>
+        </div>
+      </form>
+      @if (tt() === 1) { <p class="goi-y">Khách đổi PIN tạm xong mới đọc lại được hồ sơ.</p> }
+    </section>
+  }
+}

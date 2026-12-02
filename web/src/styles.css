@@ -1,0 +1,41 @@
+:root {
+  --chinh: #0f766e;
+  --chinh-dam: #115e59;
+  --nen: #f3f4f6;
+  --nen-the: #ffffff;
+  --vien: #e5e7eb;
+  --chu: #111827;
+  --chu-phu: #6b7280;
+  --do: #b91c1c;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  background: var(--nen);
+  color: var(--chu);
+}
+
+input {
+  font: inherit;
+  padding: 8px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+}
+input:focus { outline: 2px solid var(--chinh); outline-offset: -1px; }
+
+button {
+  font: inherit;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--chinh);
+  color: #fff;
+  cursor: pointer;
+}
+button:hover:not(:disabled) { background: var(--chinh-dam); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+button.phu { background: #fff; color: var(--chinh); border: 1px solid var(--chinh); }
+button.phu:hover:not(:disabled) { background: #f0fdfa; }

@@ -2,13 +2,15 @@ package thesac;
 
 import javacard.framework.*;
 
-// Applet the sac xe dien. Phan 1a: GET_STATUS, ISSUE, GET_PUBKEY.
+// Applet the sac xe dien.
+// Moc 1: GET_STATUS, ISSUE, GET_PUBKEY, VERIFY/CHANGE/UNBLOCK PIN, READ/WRITE PROFILE.
 public class TheSacApplet extends Applet implements Ma
 {
 	private byte trangThai;      // CHUA_PHAT_HANH ... KHOA_HAN
 	private byte[] maThe;
 	private MatMa matMa;
 	private QuanLyPin quanLyPin;
+	private HoSo hoSo;
 
 	private TheSacApplet()
 	{
@@ -16,11 +18,24 @@ public class TheSacApplet extends Applet implements Ma
 		maThe = new byte[DAI_MA_THE];
 		matMa = new MatMa();
 		quanLyPin = new QuanLyPin(matMa);
+		hoSo = new HoSo();
 	}
 
 	public static void install(byte[] bArray, short bOffset, byte bLength)
 	{
 		new TheSacApplet().register(bArray, (short) (bOffset + 1), bArray[bOffset]);
+	}
+
+	// Moi lan applet duoc chon hoac bo chon: bat nhap lai PIN.
+	public boolean select()
+	{
+		quanLyPin.dangXuat();
+		return true;
+	}
+
+	public void deselect()
+	{
+		quanLyPin.dangXuat();
 	}
 
 	public void process(APDU apdu)
@@ -34,6 +49,11 @@ public class TheSacApplet extends Applet implements Ma
 		case INS_GET_STATUS: layTrangThai(apdu, buf); break;
 		case INS_ISSUE:      phatHanh(apdu, buf);     break;
 		case INS_GET_PUBKEY: layKhoaCongKhai(apdu, buf); break;
+		case INS_VERIFY_PIN:    kiemTraPin(apdu, buf); break;
+		case INS_CHANGE_PIN:    doiPin(apdu, buf);     break;
+		case INS_UNBLOCK_PIN:   moKhoaPin(apdu, buf);  break;
+		case INS_READ_PROFILE:  docHoSo(apdu, buf);    break;
+		case INS_WRITE_PROFILE: ghiHoSo(apdu, buf);    break;
 		default: ISOException.throwIt(ISO7816.SW_INS_NOT_SUPPORTED);
 		}
 	}
@@ -84,6 +104,103 @@ public class TheSacApplet extends Applet implements Ma
 		if (trangThai == CHUA_PHAT_HANH) ISOException.throwIt(SW_SAI_TRANG_THAI);
 		short n = matMa.layKhoaCongKhai(buf, (short) 0);
 		apdu.setOutgoingAndSend((short) 0, n);
+	}
+
+	// VERIFY_PIN: PIN 6. Sai tra 63Cx (con x lan); het lan tra 6983.
+	private void kiemTraPin(APDU apdu, byte[] buf)
+	{
+		if (trangThai != CHO_DOI_PIN && trangThai != HOAT_DONG && trangThai != KHOA)
+			ISOException.throwIt(SW_SAI_TRANG_THAI);
+		if (quanLyPin.soLanPin() == 0) ISOException.throwIt(SW_DA_BI_KHOA);
+		kiemDoDai(buf, DAI_PIN);
+		nhanDu(apdu, DAI_PIN);
+
+		boolean dung = quanLyPin.kiemPin(buf, ISO7816.OFFSET_CDATA);
+		xoaDuLieu(buf, DAI_PIN);
+		if (!dung) ISOException.throwIt((short) (SW_SAI_PIN | quanLyPin.soLanPin()));
+	}
+
+	// CHANGE_PIN: PIN cu 6 | PIN moi 6. Can da VERIFY. Lan dau doi: CHO_DOI_PIN -> HOAT_DONG.
+	private void doiPin(APDU apdu, byte[] buf)
+	{
+		if (trangThai != CHO_DOI_PIN && trangThai != HOAT_DONG) ISOException.throwIt(SW_SAI_TRANG_THAI);
+		if (!quanLyPin.daXacThuc()) ISOException.throwIt(SW_CHUA_XAC_THUC);
+		kiemDoDai(buf, (short) (DAI_PIN + DAI_PIN));
+		nhanDu(apdu, (short) (DAI_PIN + DAI_PIN));
+
+		short cu = ISO7816.OFFSET_CDATA;
+		short moi = (short) (cu + DAI_PIN);
+		if (!QuanLyPin.laChuSo(buf, moi, DAI_PIN)
+			|| Util.arrayCompare(buf, cu, buf, moi, DAI_PIN) == 0) {
+			xoaDuLieu(buf, (short) (DAI_PIN + DAI_PIN));
+			ISOException.throwIt(SW_DU_LIEU_SAI);
+		}
+		if (!quanLyPin.kiemPin(buf, cu)) {
+			xoaDuLieu(buf, (short) (DAI_PIN + DAI_PIN));
+			ISOException.throwIt((short) (SW_SAI_PIN | quanLyPin.soLanPin()));
+		}
+		quanLyPin.datPinMoi(buf, moi);
+		xoaDuLieu(buf, (short) (DAI_PIN + DAI_PIN));
+		if (trangThai == CHO_DOI_PIN) trangThai = HOAT_DONG;
+	}
+
+	// UNBLOCK_PIN: PUK 12 | PIN moi 6. Khong can PIN. Sai PUK 10 lan -> KHOA_HAN.
+	// O CHO_DOI_PIN: dat PIN moi nhung van phai CHANGE_PIN.
+	private void moKhoaPin(APDU apdu, byte[] buf)
+	{
+		if (trangThai != CHO_DOI_PIN && trangThai != HOAT_DONG && trangThai != KHOA)
+			ISOException.throwIt(SW_SAI_TRANG_THAI);
+		if (quanLyPin.soLanPuk() == 0) { // phong khi mat dien truoc khi kip doi trang thai
+			trangThai = KHOA_HAN;
+			ISOException.throwIt(SW_DA_BI_KHOA);
+		}
+		kiemDoDai(buf, (short) (DAI_PUK + DAI_PIN));
+		nhanDu(apdu, (short) (DAI_PUK + DAI_PIN));
+
+		short vtPuk = ISO7816.OFFSET_CDATA;
+		short vtPin = (short) (vtPuk + DAI_PUK);
+		if (!QuanLyPin.laChuSo(buf, vtPin, DAI_PIN)) {
+			xoaDuLieu(buf, (short) (DAI_PUK + DAI_PIN));
+			ISOException.throwIt(SW_DU_LIEU_SAI);
+		}
+		if (!quanLyPin.kiemPuk(buf, vtPuk)) {
+			xoaDuLieu(buf, (short) (DAI_PUK + DAI_PIN));
+			byte con = quanLyPin.soLanPuk();
+			if (con == 0) trangThai = KHOA_HAN;
+			ISOException.throwIt((short) (SW_SAI_PIN | con));
+		}
+		quanLyPin.datPinMoi(buf, vtPin);
+		xoaDuLieu(buf, (short) (DAI_PUK + DAI_PIN));
+	}
+
+	// READ_PROFILE: -> 128 byte. Chi o HOAT_DONG, can PIN.
+	private void docHoSo(APDU apdu, byte[] buf)
+	{
+		if (trangThai != HOAT_DONG) ISOException.throwIt(SW_SAI_TRANG_THAI);
+		if (!quanLyPin.daXacThuc()) ISOException.throwIt(SW_CHUA_XAC_THUC);
+		short n = hoSo.doc(buf, (short) 0);
+		apdu.setOutgoingAndSend((short) 0, n);
+	}
+
+	// WRITE_PROFILE: 128 byte. O CHO_DOI_PIN (quay ghi luc phat hanh) va HOAT_DONG, can PIN.
+	private void ghiHoSo(APDU apdu, byte[] buf)
+	{
+		if (trangThai != CHO_DOI_PIN && trangThai != HOAT_DONG) ISOException.throwIt(SW_SAI_TRANG_THAI);
+		if (!quanLyPin.daXacThuc()) ISOException.throwIt(SW_CHUA_XAC_THUC);
+		kiemDoDai(buf, DAI_HO_SO);
+		nhanDu(apdu, DAI_HO_SO);
+		hoSo.ghi(buf, ISO7816.OFFSET_CDATA);
+	}
+
+	private void kiemDoDai(byte[] buf, short dai)
+	{
+		if ((short) (buf[ISO7816.OFFSET_LC] & 0xFF) != dai) ISOException.throwIt(ISO7816.SW_WRONG_LENGTH);
+	}
+
+	// Xoa PIN/PUK khoi bo dem APDU sau khi dung
+	private void xoaDuLieu(byte[] buf, short dai)
+	{
+		Util.arrayFillNonAtomic(buf, ISO7816.OFFSET_CDATA, dai, (byte) 0);
 	}
 
 	// Nhan du 'dai' byte du lieu vao buf tu vi tri OFFSET_CDATA

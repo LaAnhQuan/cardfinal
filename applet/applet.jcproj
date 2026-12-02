@@ -2,6 +2,10 @@
 <USER>
 <PKG name="thesac" aid="F0 45 56 43 41 52 44" major="1" minor="0">
 <APPLET aid="F0 45 56 43 41 52 44 01" instanceaid="" parameter="" authority="" privileges="" index="11920" name="TheSacApplet"/>
+<CLASS name="Ma"/>
+<CLASS name="MatMa"/>
+<CLASS name="QuanLyPin"/>
+<CLASS name="HoSo"/>
 </PKG>
 <Libs/>
 </USER>

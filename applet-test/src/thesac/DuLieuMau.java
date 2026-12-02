@@ -7,6 +7,7 @@ final class DuLieuMau {
     static final String MA_THE = "EV000001";
     static final String PIN_TAM = "123456";
     static final String PUK = "123456789012";
+    static final String PIN_MOI = "654321";
 
     /** 154 byte: ma the 8 | modulus server 128 | PIN tam 6 | PUK 12. */
     static byte[] issue(String maThe, String pin, String puk) {
@@ -26,6 +27,15 @@ final class DuLieuMau {
     static TheGia theDaPhatHanh() {
         TheGia the = new TheGia();
         if (the.gui(0x02, issue(), -1) != 0x9000) throw new IllegalStateException("ISSUE hong: " + the.sw());
+        return the;
+    }
+
+    /** The da phat hanh, da VERIFY PIN tam va doi sang PIN_MOI (dang HOAT_DONG, da xac thuc). */
+    static TheGia theDaDoiPin() {
+        TheGia the = theDaPhatHanh();
+        the.gui(0x10, PIN_TAM.getBytes(), -1);
+        if (the.gui(0x11, (PIN_TAM + PIN_MOI).getBytes(), -1) != 0x9000)
+            throw new IllegalStateException("CHANGE_PIN hong: " + Integer.toHexString(the.sw()));
         return the;
     }
 

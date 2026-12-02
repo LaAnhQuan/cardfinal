@@ -37,18 +37,39 @@ public class MatMa
 		ngauNhien.generateData(dich, vt, dai);
 	}
 
+	// Vi tri trong ram
+	static final short VT_K        = 64; // khoa K, 16 byte
+	static final short VT_SALT_MOI = 80; // salt moi khi doi PIN, 16 byte
+	static final short VT_HOP_MOI  = 96; // hop moi khi doi PIN, 16 byte
+
 	// hop = AES-ECB(16 byte dau SHA-256(biMat | salt), K). K nam o ram[64..80).
-	void bocK(byte[] biMat, short vtBiMat, short daiBiMat, byte[] salt, byte[] hop)
+	void bocK(byte[] biMat, short vtBiMat, short daiBiMat,
+		byte[] salt, short vtSalt, byte[] hop, short vtHop)
+	{
+		datKhoaTam(biMat, vtBiMat, daiBiMat, salt, vtSalt);
+		aesEcb.init(khoaTam, Cipher.MODE_ENCRYPT);
+		aesEcb.doFinal(ram, VT_K, (short) 16, hop, vtHop);
+		khoaTam.clearKey();
+	}
+
+	// Nguoc lai bocK: giai hop, dat K vao ram[64..80).
+	void moK(byte[] biMat, short vtBiMat, short daiBiMat, byte[] salt, byte[] hop)
+	{
+		datKhoaTam(biMat, vtBiMat, daiBiMat, salt, (short) 0);
+		aesEcb.init(khoaTam, Cipher.MODE_DECRYPT);
+		aesEcb.doFinal(hop, (short) 0, (short) 16, ram, VT_K);
+		khoaTam.clearKey();
+	}
+
+	// khoaTam = 16 byte dau SHA-256(biMat | salt). Xoa ram[0..64) sau khi dung.
+	private void datKhoaTam(byte[] biMat, short vtBiMat, short daiBiMat, byte[] salt, short vtSalt)
 	{
 		Util.arrayCopyNonAtomic(biMat, vtBiMat, ram, (short) 0, daiBiMat);
-		Util.arrayCopyNonAtomic(salt, (short) 0, ram, daiBiMat, (short) 16);
+		Util.arrayCopyNonAtomic(salt, vtSalt, ram, daiBiMat, (short) 16);
 		sha.reset();
 		sha.doFinal(ram, (short) 0, (short) (daiBiMat + 16), ram, (short) 32);
 		khoaTam.setKey(ram, (short) 32);
-		aesEcb.init(khoaTam, Cipher.MODE_ENCRYPT);
-		aesEcb.doFinal(ram, (short) 64, (short) 16, hop, (short) 0);
 		Util.arrayFillNonAtomic(ram, (short) 0, (short) 64, (byte) 0); // xoa bi mat, giu K
-		khoaTam.clearKey();
 	}
 
 	void xoaRam()

@@ -22,10 +22,12 @@ class KhungTest {
     }
 
     @Test
-    void chiCo3LenhCuaPhan1a() { // FR-010: khong co lenh an nao lam lo bi mat
+    void chiCoCacLenhDaKhaiBao() { // FR-010: khong co lenh an nao lam lo bi mat
+        java.util.Set<Integer> co = new java.util.HashSet<>(
+            java.util.Arrays.asList(0x01, 0x02, 0x03, 0x10, 0x11, 0x12, 0x20, 0x21));
         TheGia the = new TheGia();
         for (int ins = 0; ins <= 0xFF; ins++) {
-            if (ins == 0x01 || ins == 0x02 || ins == 0x03) continue;
+            if (co.contains(ins)) continue;
             if ((ins & 0xF0) == 0x60 || (ins & 0xF0) == 0x90) continue; // ISO cam dung
             assertEquals(0x6D00, the.gui(ins, null, -1), String.format("INS %02X", ins));
         }

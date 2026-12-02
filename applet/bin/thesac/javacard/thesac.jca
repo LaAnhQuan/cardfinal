@@ -1,0 +1,1532 @@
+// converted by version 1.3
+// on Wed Dec 02 23:06:12 ICT 2026
+
+.package thesac {
+	.aid 0xF0:0x45:0x56:0x43:0x41:0x52:0x44;
+	.version 1.0;
+
+	.imports {
+		0xA0:0x0:0x0:0x0:0x62:0x0:0x1 1.0;		//java/lang
+		0xA0:0x0:0x0:0x0:0x62:0x1:0x1 1.3;		//javacard/framework
+		0xA0:0x0:0x0:0x0:0x62:0x1:0x2 1.3;		//javacard/security
+		0xA0:0x0:0x0:0x0:0x62:0x2:0x1 1.3;		//javacardx/crypto
+	}
+
+	.applet {
+		0xF0:0x45:0x56:0x43:0x41:0x52:0x44:0x1 TheSacApplet;
+	}
+
+	.constantPool {
+		// 0
+		instanceFieldRef byte[] HoSo/duLieu;
+		// 1
+		instanceFieldRef byte[] MatMa/ram;
+		// 2
+		instanceFieldRef 2.11 MatMa/sha;
+		// 3
+		instanceFieldRef 2.20 MatMa/khoaTam;
+		// 4
+		instanceFieldRef 3.1 MatMa/aesEcb;
+		// 5
+		instanceFieldRef 2.14 MatMa/ngauNhien;
+		// 6
+		instanceFieldRef 2.16 MatMa/khoaThe;
+		// 7
+		instanceFieldRef 2.9 MatMa/khoaServer;
+		// 8
+		instanceFieldRef MatMa QuanLyPin/matMa;
+		// 9
+		instanceFieldRef 1.9 QuanLyPin/pin;
+		// 10
+		instanceFieldRef 1.9 QuanLyPin/puk;
+		// 11
+		instanceFieldRef byte[] QuanLyPin/saltPin;
+		// 12
+		instanceFieldRef byte[] QuanLyPin/saltPuk;
+		// 13
+		instanceFieldRef byte[] QuanLyPin/hopPin;
+		// 14
+		instanceFieldRef byte[] QuanLyPin/hopPuk;
+		// 15
+		instanceFieldRef byte TheSacApplet/trangThai;
+		// 16
+		instanceFieldRef byte[] TheSacApplet/maThe;
+		// 17
+		instanceFieldRef MatMa TheSacApplet/matMa;
+		// 18
+		instanceFieldRef QuanLyPin TheSacApplet/quanLyPin;
+		// 19
+		instanceFieldRef HoSo TheSacApplet/hoSo;
+		// 20
+		virtualMethodRef 2.14.1([BSS)V;		// generateData([BSS)V
+		// 21
+		staticMethodRef MatMa/datKhoaTam([BSS[BS)V;
+		// 22
+		virtualMethodRef 3.1.3(Ljavacard/security/Key;B)V;		// init(Ljavacard/security/Key;B)V
+			.descriptor	Ljavacard/security/Key;	2.0;
+
+		// 23
+		virtualMethodRef 3.1.1([BSS[BS)S;		// doFinal([BSS[BS)S
+		// 24
+		virtualMethodRef 2.11.4()V;		// reset()V
+		// 25
+		virtualMethodRef 2.11.1([BSS[BS)S;		// doFinal([BSS[BS)S
+		// 26
+		staticMethodRef 1.16.3([BSSB)S;		// javacard/framework/Util.arrayFillNonAtomic([BSSB)S
+		// 27
+		virtualMethodRef 2.16.1()V;		// genKeyPair()V
+		// 28
+		virtualMethodRef 2.16.3()Ljavacard/security/PublicKey;;		// getPublic()Ljavacard/security/PublicKey;
+			.descriptor	Ljavacard/security/PublicKey;	2.3;
+
+		// 29
+		staticMethodRef 2.13.0(BSZ)Ljavacard/security/Key;;		// javacard/security/KeyBuilder.buildKey(BSZ)Ljavacard/security/Key;
+			.descriptor	Ljavacard/security/Key;	2.0;
+
+		// 30
+		classRef 1.9;		// javacard/framework/OwnerPIN
+		// 31
+		staticMethodRef 1.9.0(BB)V;		// javacard/framework/OwnerPIN.<init>(BB)V
+		// 32
+		classRef 2.20;		// javacard/security/AESKey
+		// 33
+		staticMethodRef 1.16.2([BS[BSS)S;		// javacard/framework/Util.arrayCopyNonAtomic([BS[BSS)S
+		// 34
+		staticMethodRef 3.1.0(BZ)Ljavacardx/crypto/Cipher;;		// javacardx/crypto/Cipher.getInstance(BZ)Ljavacardx/crypto/Cipher;
+			.descriptor	Ljavacardx/crypto/Cipher;	3.1;
+
+		// 35
+		staticMethodRef 1.8.13(SB)[B;		// javacard/framework/JCSystem.makeTransientByteArray(SB)[B
+		// 36
+		staticMethodRef 2.14.0(B)Ljavacard/security/RandomData;;		// javacard/security/RandomData.getInstance(B)Ljavacard/security/RandomData;
+			.descriptor	Ljavacard/security/RandomData;	2.14;
+
+		// 37
+		staticMethodRef 0.0.0()V;		// java/lang/Object.<init>()V
+		// 38
+		virtualMethodRef 1.9.8([BSB)V;		// update([BSB)V
+		// 39
+		virtualMethodRef MatMa/ngauNhien([BSS)V;
+		// 40
+		virtualMethodRef MatMa/bocK([BSS[BS[BS)V;
+		// 41
+		virtualMethodRef MatMa/xoaRam()V;
+		// 42
+		virtualMethodRef 1.9.1([BSB)Z;		// check([BSB)Z
+		// 43
+		virtualMethodRef MatMa/moK([BSS[B[B)V;
+		// 44
+		staticMethodRef 1.8.1()V;		// javacard/framework/JCSystem.beginTransaction()V
+		// 45
+		staticMethodRef 1.8.2()V;		// javacard/framework/JCSystem.commitTransaction()V
+		// 46
+		virtualMethodRef 1.9.4()Z;		// isValidated()Z
+		// 47
+		virtualMethodRef 1.9.2()B;		// getTriesRemaining()B
+		// 48
+		staticMethodRef 1.3.0()V;		// javacard/framework/Applet.<init>()V
+		// 49
+		classRef 2.16;		// javacard/security/KeyPair
+		// 50
+		staticMethodRef 2.16.0(BS)V;		// javacard/security/KeyPair.<init>(BS)V
+		// 51
+		classRef MatMa;
+		// 52
+		staticMethodRef MatMa/<init>()V;
+		// 53
+		staticMethodRef 2.11.0(BZ)Ljavacard/security/MessageDigest;;		// javacard/security/MessageDigest.getInstance(BZ)Ljavacard/security/MessageDigest;
+			.descriptor	Ljavacard/security/MessageDigest;	2.11;
+
+		// 54
+		classRef QuanLyPin;
+		// 55
+		staticMethodRef QuanLyPin/<init>(Lthesac/MatMa;)V;
+		// 56
+		classRef 2.9;		// javacard/security/RSAPublicKey
+		// 57
+		classRef HoSo;
+		// 58
+		staticMethodRef HoSo/<init>()V;
+		// 59
+		staticMethodRef 1.16.1([BS[BSS)S;		// javacard/framework/Util.arrayCopy([BS[BSS)S
+		// 60
+		classRef TheSacApplet;
+		// 61
+		staticMethodRef TheSacApplet/<init>()V;
+		// 62
+		virtualMethodRef 1.3.2([BSB)V;		// register([BSB)V
+		// 63
+		virtualMethodRef 1.3.3()Z;		// selectingApplet()Z
+		// 64
+		virtualMethodRef 1.10.1()[B;		// getBuffer()[B
+		// 65
+		staticMethodRef 1.7.1(S)V;		// javacard/framework/ISOException.throwIt(S)V
+		// 66
+		staticMethodRef TheSacApplet/layTrangThai(Ljavacard/framework/APDU;[B)V;
+			.descriptor	Ljavacard/framework/APDU;	1.10;
+
+		// 67
+		staticMethodRef TheSacApplet/phatHanh(Ljavacard/framework/APDU;[B)V;
+			.descriptor	Ljavacard/framework/APDU;	1.10;
+
+		// 68
+		staticMethodRef TheSacApplet/layKhoaCongKhai(Ljavacard/framework/APDU;[B)V;
+			.descriptor	Ljavacard/framework/APDU;	1.10;
+
+		// 69
+		staticMethodRef TheSacApplet/kiemTraPin(Ljavacard/framework/APDU;[B)V;
+			.descriptor	Ljavacard/framework/APDU;	1.10;
+
+		// 70
+		staticMethodRef TheSacApplet/doiPin(Ljavacard/framework/APDU;[B)V;
+			.descriptor	Ljavacard/framework/APDU;	1.10;
+
+		// 71
+		staticMethodRef TheSacApplet/moKhoaPin(Ljavacard/framework/APDU;[B)V;
+			.descriptor	Ljavacard/framework/APDU;	1.10;
+
+		// 72
+		staticMethodRef TheSacApplet/docHoSo(Ljavacard/framework/APDU;[B)V;
+			.descriptor	Ljavacard/framework/APDU;	1.10;
+
+		// 73
+		staticMethodRef TheSacApplet/ghiHoSo(Ljavacard/framework/APDU;[B)V;
+			.descriptor	Ljavacard/framework/APDU;	1.10;
+
+		// 74
+		virtualMethodRef QuanLyPin/soLanPin()B;
+		// 75
+		virtualMethodRef QuanLyPin/soLanPuk()B;
+		// 76
+		virtualMethodRef 1.10.8(SS)V;		// setOutgoingAndSend(SS)V
+		// 77
+		staticMethodRef TheSacApplet/nhanDu(Ljavacard/framework/APDU;S)V;
+			.descriptor	Ljavacard/framework/APDU;	1.10;
+
+		// 78
+		staticMethodRef QuanLyPin/laChuSo([BSS)Z;
+		// 79
+		virtualMethodRef MatMa/datKhoaServer([BS)V;
+		// 80
+		virtualMethodRef QuanLyPin/khoiTao([BSS)V;
+		// 81
+		virtualMethodRef MatMa/sinhKhoaThe()V;
+		// 82
+		virtualMethodRef MatMa/layKhoaCongKhai([BS)S;
+		// 83
+		staticMethodRef TheSacApplet/kiemDoDai([BS)V;
+		// 84
+		virtualMethodRef QuanLyPin/kiemPin([BS)Z;
+		// 85
+		staticMethodRef TheSacApplet/xoaDuLieu([BS)V;
+		// 86
+		virtualMethodRef QuanLyPin/daXacThuc()Z;
+		// 87
+		staticMethodRef 1.16.0([BS[BSS)B;		// javacard/framework/Util.arrayCompare([BS[BSS)B
+		// 88
+		virtualMethodRef QuanLyPin/datPinMoi([BS)V;
+		// 89
+		virtualMethodRef QuanLyPin/kiemPuk([BS)Z;
+		// 90
+		virtualMethodRef HoSo/doc([BS)S;
+		// 91
+		virtualMethodRef HoSo/ghi([BS)V;
+		// 92
+		virtualMethodRef 1.10.6()S;		// setIncomingAndReceive()S
+		// 93
+		virtualMethodRef 1.10.3(S)S;		// receiveBytes(S)S
+	}
+
+	.interface public abstract Ma 0 {
+
+		.fields {
+			public static final byte CLA = -128;		// B
+			public static final byte INS_GET_STATUS = 1;		// B
+			public static final byte INS_ISSUE = 2;		// B
+			public static final byte INS_GET_PUBKEY = 3;		// B
+			public static final byte INS_VERIFY_PIN = 16;		// B
+			public static final byte INS_CHANGE_PIN = 17;		// B
+			public static final byte INS_UNBLOCK_PIN = 18;		// B
+			public static final byte INS_READ_PROFILE = 32;		// B
+			public static final byte INS_WRITE_PROFILE = 33;		// B
+			public static final byte CHUA_PHAT_HANH = 0;		// B
+			public static final byte CHO_DOI_PIN = 1;		// B
+			public static final byte HOAT_DONG = 2;		// B
+			public static final byte KHOA = 3;		// B
+			public static final byte KHOA_HAN = 4;		// B
+			public static final short DAI_MA_THE = 8;		// S
+			public static final short DAI_KHOA_RSA = 128;		// S
+			public static final short DAI_PIN = 6;		// S
+			public static final short DAI_PUK = 12;		// S
+			public static final short DAI_ISSUE = 154;		// S
+			public static final short DAI_STATUS = 25;		// S
+			public static final short DAI_HO_SO = 128;		// S
+			public static final short VT_MA_THE = 0;		// S
+			public static final short VT_KHOA_SV = 8;		// S
+			public static final short VT_PIN = 136;		// S
+			public static final short VT_PUK = 142;		// S
+			public static final short SW_SAI_TRANG_THAI = 27013;		// S
+			public static final short SW_DU_LIEU_SAI = 27264;		// S
+			public static final short SW_CHUA_XAC_THUC = 27010;		// S
+			public static final short SW_DA_BI_KHOA = 27011;		// S
+			public static final short SW_SAI_PIN = 25536;		// S
+		}
+
+	}
+
+	.class public HoSo 1 extends 0.0 {		// extends java/lang/Object
+
+		.fields {
+			private byte[] duLieu 0;		// [B
+		}
+
+		.publicMethodTable 1 {
+			equals(Ljava/lang/Object;)Z;
+		}
+
+		.packageMethodTable 0 {
+			ghi([BS)V;
+			doc([BS)S;
+		}
+
+		.method  <init>()V {
+			.stack 2;
+			.locals 0;
+
+				L0:	aload_0;
+					invokespecial 37;		// java/lang/Object.<init>()V
+					aload_0;
+					sspush 128;
+					newarray 11;
+					putfield_a 0;		// reference thesac/HoSo.duLieu
+					return;
+		}
+
+		.method  ghi([BS)V 128 {
+			.stack 5;
+			.locals 0;
+
+				L0:	aload_1;
+					sload_2;
+					getfield_a_this 0;		// reference thesac/HoSo.duLieu
+					sconst_0;
+					sspush 128;
+					invokestatic 59;		// javacard/framework/Util.arrayCopy([BS[BSS)S
+					pop;
+					return;
+		}
+
+		.method  doc([BS)S 129 {
+			.stack 5;
+			.locals 0;
+
+				L0:	getfield_a_this 0;		// reference thesac/HoSo.duLieu
+					sconst_0;
+					aload_1;
+					sload_2;
+					sspush 128;
+					invokestatic 33;		// javacard/framework/Util.arrayCopyNonAtomic([BS[BSS)S
+					pop;
+					sspush 128;
+					sreturn;
+		}
+
+	}
+
+	.class public MatMa 2 extends 0.0 {		// extends java/lang/Object
+
+		.fields {
+			 byte[] ram 0;		// [B
+			private 2.11 sha 1;		// Ljavacard/security/MessageDigest;
+			private 2.20 khoaTam 2;		// Ljavacard/security/AESKey;
+			private 3.1 aesEcb 3;		// Ljavacardx/crypto/Cipher;
+			private 2.14 ngauNhien 4;		// Ljavacard/security/RandomData;
+			private 2.16 khoaThe 5;		// Ljavacard/security/KeyPair;
+			private 2.9 khoaServer 6;		// Ljavacard/security/RSAPublicKey;
+			static final short VT_K = 64;		// S
+			static final short VT_SALT_MOI = 80;		// S
+			static final short VT_HOP_MOI = 96;		// S
+		}
+
+		.publicMethodTable 1 {
+			equals(Ljava/lang/Object;)Z;
+		}
+
+		.packageMethodTable 0 {
+			ngauNhien([BSS)V;
+			bocK([BSS[BS[BS)V;
+			moK([BSS[B[B)V;
+			xoaRam()V;
+			datKhoaServer([BS)V;
+			sinhKhoaThe()V;
+			layKhoaCongKhai([BS)S;
+		}
+
+		.method  <init>()V {
+			.stack 5;
+			.locals 0;
+
+				L0:	aload_0;
+					invokespecial 37;		// java/lang/Object.<init>()V
+					aload_0;
+					sspush 128;
+					sconst_2;
+					invokestatic 35;		// javacard/framework/JCSystem.makeTransientByteArray(SB)[B
+					putfield_a 1;		// reference thesac/MatMa.ram
+					aload_0;
+					sconst_4;
+					sconst_0;
+					invokestatic 53;		// javacard/security/MessageDigest.getInstance(BZ)Ljavacard/security/MessageDigest;
+					putfield_a 2;		// reference thesac/MatMa.sha
+					aload_0;
+					bspush 14;
+					sspush 128;
+					sconst_0;
+					invokestatic 29;		// javacard/security/KeyBuilder.buildKey(BSZ)Ljavacard/security/Key;
+					checkcast 0 32;		// T_CLASSORINTERFACE javacard/security/AESKey
+					putfield_a 3;		// reference thesac/MatMa.khoaTam
+					aload_0;
+					bspush 14;
+					sconst_0;
+					invokestatic 34;		// javacardx/crypto/Cipher.getInstance(BZ)Ljavacardx/crypto/Cipher;
+					putfield_a 4;		// reference thesac/MatMa.aesEcb
+					aload_0;
+					sconst_2;
+					invokestatic 36;		// javacard/security/RandomData.getInstance(B)Ljavacard/security/RandomData;
+					putfield_a 5;		// reference thesac/MatMa.ngauNhien
+					aload_0;
+					new 49;		// javacard/security/KeyPair
+					dup;
+					sconst_1;
+					sspush 1024;
+					invokespecial 50;		// javacard/security/KeyPair.<init>(BS)V
+					putfield_a 6;		// reference thesac/MatMa.khoaThe
+					aload_0;
+					sconst_4;
+					sspush 1024;
+					sconst_0;
+					invokestatic 29;		// javacard/security/KeyBuilder.buildKey(BSZ)Ljavacard/security/Key;
+					checkcast 0 56;		// T_CLASSORINTERFACE javacard/security/RSAPublicKey
+					putfield_a 7;		// reference thesac/MatMa.khoaServer
+					return;
+		}
+
+		.method  ngauNhien([BSS)V 128 {
+			.stack 4;
+			.locals 0;
+
+				L0:	getfield_a_this 5;		// reference thesac/MatMa.ngauNhien
+					aload_1;
+					sload_2;
+					sload_3;
+					invokevirtual 20;		// generateData([BSS)V
+					return;
+		}
+
+		.method  bocK([BSS[BS[BS)V 129 {
+			.stack 6;
+			.locals 0;
+
+				L0:	aload_0;
+					aload_1;
+					sload_2;
+					sload_3;
+					aload 4;
+					sload 5;
+					invokespecial 21;		// thesac/MatMa.datKhoaTam([BSS[BS)V
+					getfield_a_this 4;		// reference thesac/MatMa.aesEcb
+					getfield_a_this 3;		// reference thesac/MatMa.khoaTam
+					sconst_2;
+					invokevirtual 22;		// init(Ljavacard/security/Key;B)V
+					getfield_a_this 4;		// reference thesac/MatMa.aesEcb
+					getfield_a_this 1;		// reference thesac/MatMa.ram
+					bspush 64;
+					bspush 16;
+					aload 6;
+					sload 7;
+					invokevirtual 23;		// doFinal([BSS[BS)S
+					pop;
+					getfield_a_this 3;		// reference thesac/MatMa.khoaTam
+					invokeinterface 1 32 0;		// javacard/security/AESKey
+					return;
+		}
+
+		.method  moK([BSS[B[B)V 130 {
+			.stack 6;
+			.locals 0;
+
+				L0:	aload_0;
+					aload_1;
+					sload_2;
+					sload_3;
+					aload 4;
+					sconst_0;
+					invokespecial 21;		// thesac/MatMa.datKhoaTam([BSS[BS)V
+					getfield_a_this 4;		// reference thesac/MatMa.aesEcb
+					getfield_a_this 3;		// reference thesac/MatMa.khoaTam
+					sconst_1;
+					invokevirtual 22;		// init(Ljavacard/security/Key;B)V
+					getfield_a_this 4;		// reference thesac/MatMa.aesEcb
+					aload 5;
+					sconst_0;
+					bspush 16;
+					getfield_a_this 1;		// reference thesac/MatMa.ram
+					bspush 64;
+					invokevirtual 23;		// doFinal([BSS[BS)S
+					pop;
+					getfield_a_this 3;		// reference thesac/MatMa.khoaTam
+					invokeinterface 1 32 0;		// javacard/security/AESKey
+					return;
+		}
+
+		.method private datKhoaTam([BSS[BS)V {
+			.stack 6;
+			.locals 0;
+
+				L0:	aload_1;
+					sload_2;
+					getfield_a_this 1;		// reference thesac/MatMa.ram
+					sconst_0;
+					sload_3;
+					invokestatic 33;		// javacard/framework/Util.arrayCopyNonAtomic([BS[BSS)S
+					pop;
+					aload 4;
+					sload 5;
+					getfield_a_this 1;		// reference thesac/MatMa.ram
+					sload_3;
+					bspush 16;
+					invokestatic 33;		// javacard/framework/Util.arrayCopyNonAtomic([BS[BSS)S
+					pop;
+					getfield_a_this 2;		// reference thesac/MatMa.sha
+					invokevirtual 24;		// reset()V
+					getfield_a_this 2;		// reference thesac/MatMa.sha
+					getfield_a_this 1;		// reference thesac/MatMa.ram
+					sconst_0;
+					sload_3;
+					bspush 16;
+					sadd;
+					getfield_a_this 1;		// reference thesac/MatMa.ram
+					bspush 32;
+					invokevirtual 25;		// doFinal([BSS[BS)S
+					pop;
+					getfield_a_this 3;		// reference thesac/MatMa.khoaTam
+					getfield_a_this 1;		// reference thesac/MatMa.ram
+					bspush 32;
+					invokeinterface 3 32 4;		// javacard/security/AESKey
+					getfield_a_this 1;		// reference thesac/MatMa.ram
+					sconst_0;
+					bspush 64;
+					sconst_0;
+					invokestatic 26;		// javacard/framework/Util.arrayFillNonAtomic([BSSB)S
+					pop;
+					return;
+		}
+
+		.method  xoaRam()V 131 {
+			.stack 4;
+			.locals 0;
+
+				L0:	getfield_a_this 1;		// reference thesac/MatMa.ram
+					sconst_0;
+					sspush 128;
+					sconst_0;
+					invokestatic 26;		// javacard/framework/Util.arrayFillNonAtomic([BSSB)S
+					pop;
+					return;
+		}
+
+		.method  datKhoaServer([BS)V 132 {
+			.stack 4;
+			.locals 0;
+
+				L0:	getfield_a_this 7;		// reference thesac/MatMa.khoaServer
+					aload_1;
+					sload_2;
+					sspush 128;
+					invokeinterface 4 56 7;		// javacard/security/RSAPublicKey
+					getfield_a_this 1;		// reference thesac/MatMa.ram
+					sconst_0;
+					sconst_1;
+					bastore;
+					getfield_a_this 1;		// reference thesac/MatMa.ram
+					sconst_1;
+					sconst_0;
+					bastore;
+					getfield_a_this 1;		// reference thesac/MatMa.ram
+					sconst_2;
+					sconst_1;
+					bastore;
+					getfield_a_this 7;		// reference thesac/MatMa.khoaServer
+					getfield_a_this 1;		// reference thesac/MatMa.ram
+					sconst_0;
+					sconst_3;
+					invokeinterface 4 56 6;		// javacard/security/RSAPublicKey
+					getfield_a_this 1;		// reference thesac/MatMa.ram
+					sconst_0;
+					sconst_0;
+					bastore;
+					getfield_a_this 1;		// reference thesac/MatMa.ram
+					sconst_2;
+					sconst_0;
+					bastore;
+					return;
+		}
+
+		.method  sinhKhoaThe()V 133 {
+			.stack 1;
+			.locals 0;
+
+				L0:	getfield_a_this 6;		// reference thesac/MatMa.khoaThe
+					invokevirtual 27;		// genKeyPair()V
+					return;
+		}
+
+		.method  layKhoaCongKhai([BS)S 134 {
+			.stack 3;
+			.locals 0;
+
+				L0:	getfield_a_this 6;		// reference thesac/MatMa.khoaThe
+					invokevirtual 28;		// getPublic()Ljavacard/security/PublicKey;
+					checkcast 0 56;		// T_CLASSORINTERFACE javacard/security/RSAPublicKey
+					aload_1;
+					sload_2;
+					invokeinterface 3 56 5;		// javacard/security/RSAPublicKey
+					sreturn;
+		}
+
+	}
+
+	.class public QuanLyPin 3 extends 0.0 {		// extends java/lang/Object
+
+		.fields {
+			private 1.9 pin 0;		// Ljavacard/framework/OwnerPIN;
+			private 1.9 puk 1;		// Ljavacard/framework/OwnerPIN;
+			private byte[] saltPin 2;		// [B
+			private byte[] saltPuk 3;		// [B
+			private byte[] hopPin 4;		// [B
+			private byte[] hopPuk 5;		// [B
+			private MatMa matMa 6;		// Lthesac/MatMa;
+		}
+
+		.publicMethodTable 1 {
+			equals(Ljava/lang/Object;)Z;
+		}
+
+		.packageMethodTable 0 {
+			khoiTao([BSS)V;
+			kiemPin([BS)Z;
+			kiemPuk([BS)Z;
+			datPinMoi([BS)V;
+			daXacThuc()Z;
+			soLanPin()B;
+			soLanPuk()B;
+		}
+
+		.method  <init>(Lthesac/MatMa;)V {
+			.stack 5;
+			.locals 0;
+
+				L0:	aload_0;
+					invokespecial 37;		// java/lang/Object.<init>()V
+					aload_0;
+					aload_1;
+					putfield_a 8;		// reference thesac/QuanLyPin.matMa
+					aload_0;
+					new 30;		// javacard/framework/OwnerPIN
+					dup;
+					sconst_5;
+					bspush 6;
+					invokespecial 31;		// javacard/framework/OwnerPIN.<init>(BB)V
+					putfield_a 9;		// reference thesac/QuanLyPin.pin
+					aload_0;
+					new 30;		// javacard/framework/OwnerPIN
+					dup;
+					bspush 10;
+					bspush 12;
+					invokespecial 31;		// javacard/framework/OwnerPIN.<init>(BB)V
+					putfield_a 10;		// reference thesac/QuanLyPin.puk
+					aload_0;
+					bspush 16;
+					newarray 11;
+					putfield_a 11;		// reference thesac/QuanLyPin.saltPin
+					aload_0;
+					bspush 16;
+					newarray 11;
+					putfield_a 12;		// reference thesac/QuanLyPin.saltPuk
+					aload_0;
+					bspush 16;
+					newarray 11;
+					putfield_a 13;		// reference thesac/QuanLyPin.hopPin
+					aload_0;
+					bspush 16;
+					newarray 11;
+					putfield_a 14;		// reference thesac/QuanLyPin.hopPuk
+					return;
+		}
+
+		.method  khoiTao([BSS)V 128 {
+			.stack 8;
+			.locals 0;
+
+				L0:	getfield_a_this 9;		// reference thesac/QuanLyPin.pin
+					aload_1;
+					sload_2;
+					bspush 6;
+					invokevirtual 38;		// update([BSB)V
+					getfield_a_this 10;		// reference thesac/QuanLyPin.puk
+					aload_1;
+					sload_3;
+					bspush 12;
+					invokevirtual 38;		// update([BSB)V
+					getfield_a_this 8;		// reference thesac/QuanLyPin.matMa
+					getfield_a_this 11;		// reference thesac/QuanLyPin.saltPin
+					sconst_0;
+					bspush 16;
+					invokevirtual 39;		// ngauNhien([BSS)V
+					getfield_a_this 8;		// reference thesac/QuanLyPin.matMa
+					getfield_a_this 12;		// reference thesac/QuanLyPin.saltPuk
+					sconst_0;
+					bspush 16;
+					invokevirtual 39;		// ngauNhien([BSS)V
+					getfield_a_this 8;		// reference thesac/QuanLyPin.matMa
+					getfield_a_this 8;		// reference thesac/QuanLyPin.matMa
+					getfield_a 1;		// reference thesac/MatMa.ram
+					bspush 64;
+					bspush 16;
+					invokevirtual 39;		// ngauNhien([BSS)V
+					getfield_a_this 8;		// reference thesac/QuanLyPin.matMa
+					aload_1;
+					sload_2;
+					bspush 6;
+					getfield_a_this 11;		// reference thesac/QuanLyPin.saltPin
+					sconst_0;
+					getfield_a_this 13;		// reference thesac/QuanLyPin.hopPin
+					sconst_0;
+					invokevirtual 40;		// bocK([BSS[BS[BS)V
+					getfield_a_this 8;		// reference thesac/QuanLyPin.matMa
+					aload_1;
+					sload_3;
+					bspush 12;
+					getfield_a_this 12;		// reference thesac/QuanLyPin.saltPuk
+					sconst_0;
+					getfield_a_this 14;		// reference thesac/QuanLyPin.hopPuk
+					sconst_0;
+					invokevirtual 40;		// bocK([BSS[BS[BS)V
+					getfield_a_this 8;		// reference thesac/QuanLyPin.matMa
+					invokevirtual 41;		// xoaRam()V
+					return;
+		}
+
+		.method  kiemPin([BS)Z 129 {
+			.stack 6;
+			.locals 0;
+
+				L0:	getfield_a_this 9;		// reference thesac/QuanLyPin.pin
+					aload_1;
+					sload_2;
+					bspush 6;
+					invokevirtual 42;		// check([BSB)Z
+					ifne L2;
+				L1:	sconst_0;
+					sreturn;
+				L2:	getfield_a_this 8;		// reference thesac/QuanLyPin.matMa
+					aload_1;
+					sload_2;
+					bspush 6;
+					getfield_a_this 11;		// reference thesac/QuanLyPin.saltPin
+					getfield_a_this 13;		// reference thesac/QuanLyPin.hopPin
+					invokevirtual 43;		// moK([BSS[B[B)V
+					sconst_1;
+					sreturn;
+		}
+
+		.method  kiemPuk([BS)Z 130 {
+			.stack 6;
+			.locals 0;
+
+				L0:	getfield_a_this 10;		// reference thesac/QuanLyPin.puk
+					aload_1;
+					sload_2;
+					bspush 12;
+					invokevirtual 42;		// check([BSB)Z
+					ifne L2;
+				L1:	sconst_0;
+					sreturn;
+				L2:	getfield_a_this 8;		// reference thesac/QuanLyPin.matMa
+					aload_1;
+					sload_2;
+					bspush 12;
+					getfield_a_this 12;		// reference thesac/QuanLyPin.saltPuk
+					getfield_a_this 14;		// reference thesac/QuanLyPin.hopPuk
+					invokevirtual 43;		// moK([BSS[B[B)V
+					sconst_1;
+					sreturn;
+		}
+
+		.method  datPinMoi([BS)V 131 {
+			.stack 8;
+			.locals 1;
+
+				L0:	getfield_a_this 8;		// reference thesac/QuanLyPin.matMa
+					getfield_a 1;		// reference thesac/MatMa.ram
+					astore_3;
+				L1:	getfield_a_this 8;		// reference thesac/QuanLyPin.matMa
+					aload_3;
+					bspush 80;
+					bspush 16;
+					invokevirtual 39;		// ngauNhien([BSS)V
+					getfield_a_this 8;		// reference thesac/QuanLyPin.matMa
+					aload_1;
+					sload_2;
+					bspush 6;
+					aload_3;
+					bspush 80;
+					aload_3;
+					bspush 96;
+					invokevirtual 40;		// bocK([BSS[BS[BS)V
+					invokestatic 44;		// javacard/framework/JCSystem.beginTransaction()V
+					aload_3;
+					bspush 80;
+					getfield_a_this 11;		// reference thesac/QuanLyPin.saltPin
+					sconst_0;
+					bspush 16;
+					invokestatic 59;		// javacard/framework/Util.arrayCopy([BS[BSS)S
+					pop;
+					aload_3;
+					bspush 96;
+					getfield_a_this 13;		// reference thesac/QuanLyPin.hopPin
+					sconst_0;
+					bspush 16;
+					invokestatic 59;		// javacard/framework/Util.arrayCopy([BS[BSS)S
+					pop;
+					getfield_a_this 9;		// reference thesac/QuanLyPin.pin
+					aload_1;
+					sload_2;
+					bspush 6;
+					invokevirtual 38;		// update([BSB)V
+					invokestatic 45;		// javacard/framework/JCSystem.commitTransaction()V
+					aload_3;
+					bspush 80;
+					bspush 32;
+					sconst_0;
+					invokestatic 26;		// javacard/framework/Util.arrayFillNonAtomic([BSSB)S
+					pop;
+					getfield_a_this 9;		// reference thesac/QuanLyPin.pin
+					aload_1;
+					sload_2;
+					bspush 6;
+					invokevirtual 42;		// check([BSB)Z
+					pop;
+					return;
+		}
+
+		.method  daXacThuc()Z 132 {
+			.stack 1;
+			.locals 0;
+
+				L0:	getfield_a_this 9;		// reference thesac/QuanLyPin.pin
+					invokevirtual 46;		// isValidated()Z
+					sreturn;
+		}
+
+		.method  soLanPin()B 133 {
+			.stack 1;
+			.locals 0;
+
+				L0:	getfield_a_this 9;		// reference thesac/QuanLyPin.pin
+					invokevirtual 47;		// getTriesRemaining()B
+					sreturn;
+		}
+
+		.method  soLanPuk()B 134 {
+			.stack 1;
+			.locals 0;
+
+				L0:	getfield_a_this 10;		// reference thesac/QuanLyPin.puk
+					invokevirtual 47;		// getTriesRemaining()B
+					sreturn;
+		}
+
+		.method static laChuSo([BSS)Z {
+			.stack 3;
+			.locals 2;
+
+				L0:	sconst_0;
+					sstore_3;
+				L1:	sload_3;
+					sload_2;
+					if_scmpge L7;
+				L2:	aload_0;
+					sload_1;
+					sload_3;
+					sadd;
+					baload;
+					sstore 4;
+				L3:	sload 4;
+					bspush 48;
+					if_scmplt L5;
+				L4:	sload 4;
+					bspush 57;
+					if_scmple L6;
+				L5:	sconst_0;
+					sreturn;
+				L6:	sinc 3 1;
+					goto L1;
+				L7:	sconst_1;
+					sreturn;
+		}
+
+	}
+
+	.class public TheSacApplet 4 extends 1.3 {		// extends javacard/framework/Applet
+
+		.fields {
+			private byte[] maThe 0;		// [B
+			private MatMa matMa 1;		// Lthesac/MatMa;
+			private QuanLyPin quanLyPin 2;		// Lthesac/QuanLyPin;
+			private HoSo hoSo 3;		// Lthesac/HoSo;
+			private byte trangThai 4;		// B
+		}
+
+		.publicMethodTable 7 {
+			equals(Ljava/lang/Object;)Z;
+			register()V;
+			register([BSB)V;
+			selectingApplet()Z;
+			deselect()V;
+			getShareableInterfaceObject(Ljavacard/framework/AID;B)Ljavacard/framework/Shareable;;
+			select()Z;
+			process(Ljavacard/framework/APDU;)V;
+		}
+
+		.packageMethodTable 0 {
+		}
+
+		.implementedInterfaceInfoTable { 
+			.interface Ma { 
+			}
+
+		}
+
+		.method private <init>()V {
+			.stack 4;
+			.locals 0;
+
+				L0:	aload_0;
+					invokespecial 48;		// javacard/framework/Applet.<init>()V
+					aload_0;
+					sconst_0;
+					putfield_b 15;		// byte thesac/TheSacApplet.trangThai
+					aload_0;
+					bspush 8;
+					newarray 11;
+					putfield_a 16;		// reference thesac/TheSacApplet.maThe
+					aload_0;
+					new 51;		// thesac/MatMa
+					dup;
+					invokespecial 52;		// thesac/MatMa.<init>()V
+					putfield_a 17;		// reference thesac/TheSacApplet.matMa
+					aload_0;
+					new 54;		// thesac/QuanLyPin
+					dup;
+					getfield_a_this 17;		// reference thesac/TheSacApplet.matMa
+					invokespecial 55;		// thesac/QuanLyPin.<init>(Lthesac/MatMa;)V
+					putfield_a 18;		// reference thesac/TheSacApplet.quanLyPin
+					aload_0;
+					new 57;		// thesac/HoSo
+					dup;
+					invokespecial 58;		// thesac/HoSo.<init>()V
+					putfield_a 19;		// reference thesac/TheSacApplet.hoSo
+					return;
+		}
+
+		.method public static install([BSB)V 0 {
+			.stack 5;
+			.locals 0;
+
+				L0:	new 60;		// thesac/TheSacApplet
+					dup;
+					invokespecial 61;		// thesac/TheSacApplet.<init>()V
+					aload_0;
+					sload_1;
+					sconst_1;
+					sadd;
+					aload_0;
+					sload_1;
+					baload;
+					invokevirtual 62;		// register([BSB)V
+					return;
+		}
+
+		.method public process(Ljavacard/framework/APDU;)V 7 {
+			.stack 3;
+			.locals 1;
+
+			.descriptor	Ljavacard/framework/APDU;	1.10;
+
+				L0:	aload_0;
+					invokevirtual 63;		// selectingApplet()Z
+					ifeq L2;
+				L1:	return;
+				L2:	aload_1;
+					invokevirtual 64;		// getBuffer()[B
+					astore_2;
+				L3:	aload_2;
+					sconst_0;
+					baload;
+					bspush -128;
+					if_scmpeq L5;
+				L4:	sspush 28160;
+					invokestatic 65;		// javacard/framework/ISOException.throwIt(S)V
+				L5:	aload_2;
+					sconst_1;
+					baload;
+					slookupswitch L14 8 1 L6 2 L7 3 L8 16 L9 17 L10 18 L11 32 L12 33 L13;
+				L6:	aload_0;
+					aload_1;
+					aload_2;
+					invokespecial 66;		// thesac/TheSacApplet.layTrangThai(Ljavacard/framework/APDU;[B)V
+					goto L15;
+				L7:	aload_0;
+					aload_1;
+					aload_2;
+					invokespecial 67;		// thesac/TheSacApplet.phatHanh(Ljavacard/framework/APDU;[B)V
+					goto L15;
+				L8:	aload_0;
+					aload_1;
+					aload_2;
+					invokespecial 68;		// thesac/TheSacApplet.layKhoaCongKhai(Ljavacard/framework/APDU;[B)V
+					goto L15;
+				L9:	aload_0;
+					aload_1;
+					aload_2;
+					invokespecial 69;		// thesac/TheSacApplet.kiemTraPin(Ljavacard/framework/APDU;[B)V
+					goto L15;
+				L10:	aload_0;
+					aload_1;
+					aload_2;
+					invokespecial 70;		// thesac/TheSacApplet.doiPin(Ljavacard/framework/APDU;[B)V
+					goto L15;
+				L11:	aload_0;
+					aload_1;
+					aload_2;
+					invokespecial 71;		// thesac/TheSacApplet.moKhoaPin(Ljavacard/framework/APDU;[B)V
+					goto L15;
+				L12:	aload_0;
+					aload_1;
+					aload_2;
+					invokespecial 72;		// thesac/TheSacApplet.docHoSo(Ljavacard/framework/APDU;[B)V
+					goto L15;
+				L13:	aload_0;
+					aload_1;
+					aload_2;
+					invokespecial 73;		// thesac/TheSacApplet.ghiHoSo(Ljavacard/framework/APDU;[B)V
+					goto L15;
+				L14:	sspush 27904;
+					invokestatic 65;		// javacard/framework/ISOException.throwIt(S)V
+				L15:	return;
+		}
+
+		.method private layTrangThai(Ljavacard/framework/APDU;[B)V {
+			.stack 5;
+			.locals 0;
+
+			.descriptor	Ljavacard/framework/APDU;	1.10;
+
+				L0:	aload_2;
+					sconst_0;
+					bspush 25;
+					sconst_0;
+					invokestatic 26;		// javacard/framework/Util.arrayFillNonAtomic([BSSB)S
+					pop;
+					getfield_b_this 15;		// byte thesac/TheSacApplet.trangThai
+					ifeq L2;
+				L1:	aload_2;
+					sconst_0;
+					getfield_b_this 15;		// byte thesac/TheSacApplet.trangThai
+					bastore;
+					aload_2;
+					sconst_1;
+					getfield_a_this 18;		// reference thesac/TheSacApplet.quanLyPin
+					invokevirtual 74;		// soLanPin()B
+					bastore;
+					aload_2;
+					sconst_2;
+					getfield_a_this 18;		// reference thesac/TheSacApplet.quanLyPin
+					invokevirtual 75;		// soLanPuk()B
+					bastore;
+					getfield_a_this 16;		// reference thesac/TheSacApplet.maThe
+					sconst_0;
+					aload_2;
+					sconst_4;
+					bspush 8;
+					invokestatic 33;		// javacard/framework/Util.arrayCopyNonAtomic([BS[BSS)S
+					pop;
+				L2:	aload_1;
+					sconst_0;
+					bspush 25;
+					invokevirtual 76;		// setOutgoingAndSend(SS)V
+					return;
+		}
+
+		.method private phatHanh(Ljavacard/framework/APDU;[B)V {
+			.stack 5;
+			.locals 1;
+
+			.descriptor	Ljavacard/framework/APDU;	1.10;
+
+				L0:	getfield_b_this 15;		// byte thesac/TheSacApplet.trangThai
+					ifeq L2;
+				L1:	sspush 27013;
+					invokestatic 65;		// javacard/framework/ISOException.throwIt(S)V
+				L2:	aload_2;
+					sconst_4;
+					baload;
+					sspush 255;
+					sand;
+					sspush 154;
+					if_scmpeq L4;
+				L3:	sspush 26368;
+					invokestatic 65;		// javacard/framework/ISOException.throwIt(S)V
+				L4:	aload_0;
+					aload_1;
+					sspush 154;
+					invokespecial 77;		// thesac/TheSacApplet.nhanDu(Ljavacard/framework/APDU;S)V
+					sconst_5;
+					sstore_3;
+				L5:	aload_2;
+					sload_3;
+					baload;
+					bspush 69;
+					if_scmpne L8;
+				L6:	aload_2;
+					sload_3;
+					sconst_1;
+					sadd;
+					baload;
+					bspush 86;
+					if_scmpne L8;
+				L7:	aload_2;
+					sload_3;
+					sconst_2;
+					sadd;
+					bspush 6;
+					invokestatic 78;		// thesac/QuanLyPin.laChuSo([BSS)Z
+					ifne L9;
+				L8:	sspush 27264;
+					invokestatic 65;		// javacard/framework/ISOException.throwIt(S)V
+				L9:	aload_2;
+					sload_3;
+					sspush 136;
+					sadd;
+					bspush 6;
+					invokestatic 78;		// thesac/QuanLyPin.laChuSo([BSS)Z
+					ifeq L11;
+				L10:	aload_2;
+					sload_3;
+					sspush 142;
+					sadd;
+					bspush 12;
+					invokestatic 78;		// thesac/QuanLyPin.laChuSo([BSS)Z
+					ifne L12;
+				L11:	sspush 27264;
+					invokestatic 65;		// javacard/framework/ISOException.throwIt(S)V
+				L12:	aload_2;
+					sload_3;
+					sconst_0;
+					sadd;
+					getfield_a_this 16;		// reference thesac/TheSacApplet.maThe
+					sconst_0;
+					bspush 8;
+					invokestatic 59;		// javacard/framework/Util.arrayCopy([BS[BSS)S
+					pop;
+					getfield_a_this 17;		// reference thesac/TheSacApplet.matMa
+					aload_2;
+					sload_3;
+					bspush 8;
+					sadd;
+					invokevirtual 79;		// datKhoaServer([BS)V
+					getfield_a_this 18;		// reference thesac/TheSacApplet.quanLyPin
+					aload_2;
+					sload_3;
+					sspush 136;
+					sadd;
+					sload_3;
+					sspush 142;
+					sadd;
+					invokevirtual 80;		// khoiTao([BSS)V
+					aload_2;
+					sload_3;
+					sspush 136;
+					sadd;
+					bspush 18;
+					sconst_0;
+					invokestatic 26;		// javacard/framework/Util.arrayFillNonAtomic([BSSB)S
+					pop;
+					getfield_a_this 17;		// reference thesac/TheSacApplet.matMa
+					invokevirtual 81;		// sinhKhoaThe()V
+					aload_0;
+					sconst_1;
+					putfield_b 15;		// byte thesac/TheSacApplet.trangThai
+					return;
+		}
+
+		.method private layKhoaCongKhai(Ljavacard/framework/APDU;[B)V {
+			.stack 3;
+			.locals 1;
+
+			.descriptor	Ljavacard/framework/APDU;	1.10;
+
+				L0:	getfield_b_this 15;		// byte thesac/TheSacApplet.trangThai
+					ifne L2;
+				L1:	sspush 27013;
+					invokestatic 65;		// javacard/framework/ISOException.throwIt(S)V
+				L2:	getfield_a_this 17;		// reference thesac/TheSacApplet.matMa
+					aload_2;
+					sconst_0;
+					invokevirtual 82;		// layKhoaCongKhai([BS)S
+					sstore_3;
+				L3:	aload_1;
+					sconst_0;
+					sload_3;
+					invokevirtual 76;		// setOutgoingAndSend(SS)V
+					return;
+		}
+
+		.method private kiemTraPin(Ljavacard/framework/APDU;[B)V {
+			.stack 3;
+			.locals 1;
+
+			.descriptor	Ljavacard/framework/APDU;	1.10;
+
+				L0:	getfield_b_this 15;		// byte thesac/TheSacApplet.trangThai
+					sconst_1;
+					if_scmpeq L4;
+				L1:	getfield_b_this 15;		// byte thesac/TheSacApplet.trangThai
+					sconst_2;
+					if_scmpeq L4;
+				L2:	getfield_b_this 15;		// byte thesac/TheSacApplet.trangThai
+					sconst_3;
+					if_scmpeq L4;
+				L3:	sspush 27013;
+					invokestatic 65;		// javacard/framework/ISOException.throwIt(S)V
+				L4:	getfield_a_this 18;		// reference thesac/TheSacApplet.quanLyPin
+					invokevirtual 74;		// soLanPin()B
+					ifne L6;
+				L5:	sspush 27011;
+					invokestatic 65;		// javacard/framework/ISOException.throwIt(S)V
+				L6:	aload_0;
+					aload_2;
+					bspush 6;
+					invokespecial 83;		// thesac/TheSacApplet.kiemDoDai([BS)V
+					aload_0;
+					aload_1;
+					bspush 6;
+					invokespecial 77;		// thesac/TheSacApplet.nhanDu(Ljavacard/framework/APDU;S)V
+					getfield_a_this 18;		// reference thesac/TheSacApplet.quanLyPin
+					aload_2;
+					sconst_5;
+					invokevirtual 84;		// kiemPin([BS)Z
+					sstore_3;
+				L7:	aload_0;
+					aload_2;
+					bspush 6;
+					invokespecial 85;		// thesac/TheSacApplet.xoaDuLieu([BS)V
+					sload_3;
+					ifne L9;
+				L8:	sspush 25536;
+					getfield_a_this 18;		// reference thesac/TheSacApplet.quanLyPin
+					invokevirtual 74;		// soLanPin()B
+					sor;
+					invokestatic 65;		// javacard/framework/ISOException.throwIt(S)V
+				L9:	return;
+		}
+
+		.method private doiPin(Ljavacard/framework/APDU;[B)V {
+			.stack 5;
+			.locals 2;
+
+			.descriptor	Ljavacard/framework/APDU;	1.10;
+
+				L0:	getfield_b_this 15;		// byte thesac/TheSacApplet.trangThai
+					sconst_1;
+					if_scmpeq L3;
+				L1:	getfield_b_this 15;		// byte thesac/TheSacApplet.trangThai
+					sconst_2;
+					if_scmpeq L3;
+				L2:	sspush 27013;
+					invokestatic 65;		// javacard/framework/ISOException.throwIt(S)V
+				L3:	getfield_a_this 18;		// reference thesac/TheSacApplet.quanLyPin
+					invokevirtual 86;		// daXacThuc()Z
+					ifne L5;
+				L4:	sspush 27010;
+					invokestatic 65;		// javacard/framework/ISOException.throwIt(S)V
+				L5:	aload_0;
+					aload_2;
+					bspush 12;
+					invokespecial 83;		// thesac/TheSacApplet.kiemDoDai([BS)V
+					aload_0;
+					aload_1;
+					bspush 12;
+					invokespecial 77;		// thesac/TheSacApplet.nhanDu(Ljavacard/framework/APDU;S)V
+					sconst_5;
+					sstore_3;
+				L6:	sload_3;
+					bspush 6;
+					sadd;
+					sstore 4;
+				L7:	aload_2;
+					sload 4;
+					bspush 6;
+					invokestatic 78;		// thesac/QuanLyPin.laChuSo([BSS)Z
+					ifeq L9;
+				L8:	aload_2;
+					sload_3;
+					aload_2;
+					sload 4;
+					bspush 6;
+					invokestatic 87;		// javacard/framework/Util.arrayCompare([BS[BSS)B
+					ifne L10;
+				L9:	aload_0;
+					aload_2;
+					bspush 12;
+					invokespecial 85;		// thesac/TheSacApplet.xoaDuLieu([BS)V
+					sspush 27264;
+					invokestatic 65;		// javacard/framework/ISOException.throwIt(S)V
+				L10:	getfield_a_this 18;		// reference thesac/TheSacApplet.quanLyPin
+					aload_2;
+					sload_3;
+					invokevirtual 84;		// kiemPin([BS)Z
+					ifne L12;
+				L11:	aload_0;
+					aload_2;
+					bspush 12;
+					invokespecial 85;		// thesac/TheSacApplet.xoaDuLieu([BS)V
+					sspush 25536;
+					getfield_a_this 18;		// reference thesac/TheSacApplet.quanLyPin
+					invokevirtual 74;		// soLanPin()B
+					sor;
+					invokestatic 65;		// javacard/framework/ISOException.throwIt(S)V
+				L12:	getfield_a_this 18;		// reference thesac/TheSacApplet.quanLyPin
+					aload_2;
+					sload 4;
+					invokevirtual 88;		// datPinMoi([BS)V
+					aload_0;
+					aload_2;
+					bspush 12;
+					invokespecial 85;		// thesac/TheSacApplet.xoaDuLieu([BS)V
+					getfield_b_this 15;		// byte thesac/TheSacApplet.trangThai
+					sconst_1;
+					if_scmpne L14;
+				L13:	aload_0;
+					sconst_2;
+					putfield_b 15;		// byte thesac/TheSacApplet.trangThai
+				L14:	return;
+		}
+
+		.method private moKhoaPin(Ljavacard/framework/APDU;[B)V {
+			.stack 3;
+			.locals 3;
+
+			.descriptor	Ljavacard/framework/APDU;	1.10;
+
+				L0:	getfield_b_this 15;		// byte thesac/TheSacApplet.trangThai
+					sconst_1;
+					if_scmpeq L4;
+				L1:	getfield_b_this 15;		// byte thesac/TheSacApplet.trangThai
+					sconst_2;
+					if_scmpeq L4;
+				L2:	getfield_b_this 15;		// byte thesac/TheSacApplet.trangThai
+					sconst_3;
+					if_scmpeq L4;
+				L3:	sspush 27013;
+					invokestatic 65;		// javacard/framework/ISOException.throwIt(S)V
+				L4:	getfield_a_this 18;		// reference thesac/TheSacApplet.quanLyPin
+					invokevirtual 75;		// soLanPuk()B
+					ifne L6;
+				L5:	aload_0;
+					sconst_4;
+					putfield_b 15;		// byte thesac/TheSacApplet.trangThai
+					sspush 27011;
+					invokestatic 65;		// javacard/framework/ISOException.throwIt(S)V
+				L6:	aload_0;
+					aload_2;
+					bspush 18;
+					invokespecial 83;		// thesac/TheSacApplet.kiemDoDai([BS)V
+					aload_0;
+					aload_1;
+					bspush 18;
+					invokespecial 77;		// thesac/TheSacApplet.nhanDu(Ljavacard/framework/APDU;S)V
+					sconst_5;
+					sstore_3;
+				L7:	sload_3;
+					bspush 12;
+					sadd;
+					sstore 4;
+				L8:	aload_2;
+					sload 4;
+					bspush 6;
+					invokestatic 78;		// thesac/QuanLyPin.laChuSo([BSS)Z
+					ifne L10;
+				L9:	aload_0;
+					aload_2;
+					bspush 18;
+					invokespecial 85;		// thesac/TheSacApplet.xoaDuLieu([BS)V
+					sspush 27264;
+					invokestatic 65;		// javacard/framework/ISOException.throwIt(S)V
+				L10:	getfield_a_this 18;		// reference thesac/TheSacApplet.quanLyPin
+					aload_2;
+					sload_3;
+					invokevirtual 89;		// kiemPuk([BS)Z
+					ifne L15;
+				L11:	aload_0;
+					aload_2;
+					bspush 18;
+					invokespecial 85;		// thesac/TheSacApplet.xoaDuLieu([BS)V
+					getfield_a_this 18;		// reference thesac/TheSacApplet.quanLyPin
+					invokevirtual 75;		// soLanPuk()B
+					sstore 5;
+				L12:	sload 5;
+					ifne L14;
+				L13:	aload_0;
+					sconst_4;
+					putfield_b 15;		// byte thesac/TheSacApplet.trangThai
+				L14:	sspush 25536;
+					sload 5;
+					sor;
+					invokestatic 65;		// javacard/framework/ISOException.throwIt(S)V
+				L15:	getfield_a_this 18;		// reference thesac/TheSacApplet.quanLyPin
+					aload_2;
+					sload 4;
+					invokevirtual 88;		// datPinMoi([BS)V
+					aload_0;
+					aload_2;
+					bspush 18;
+					invokespecial 85;		// thesac/TheSacApplet.xoaDuLieu([BS)V
+					return;
+		}
+
+		.method private docHoSo(Ljavacard/framework/APDU;[B)V {
+			.stack 3;
+			.locals 1;
+
+			.descriptor	Ljavacard/framework/APDU;	1.10;
+
+				L0:	getfield_b_this 15;		// byte thesac/TheSacApplet.trangThai
+					sconst_2;
+					if_scmpeq L2;
+				L1:	sspush 27013;
+					invokestatic 65;		// javacard/framework/ISOException.throwIt(S)V
+				L2:	getfield_a_this 18;		// reference thesac/TheSacApplet.quanLyPin
+					invokevirtual 86;		// daXacThuc()Z
+					ifne L4;
+				L3:	sspush 27010;
+					invokestatic 65;		// javacard/framework/ISOException.throwIt(S)V
+				L4:	getfield_a_this 19;		// reference thesac/TheSacApplet.hoSo
+					aload_2;
+					sconst_0;
+					invokevirtual 90;		// doc([BS)S
+					sstore_3;
+				L5:	aload_1;
+					sconst_0;
+					sload_3;
+					invokevirtual 76;		// setOutgoingAndSend(SS)V
+					return;
+		}
+
+		.method private ghiHoSo(Ljavacard/framework/APDU;[B)V {
+			.stack 3;
+			.locals 0;
+
+			.descriptor	Ljavacard/framework/APDU;	1.10;
+
+				L0:	getfield_b_this 15;		// byte thesac/TheSacApplet.trangThai
+					sconst_1;
+					if_scmpeq L3;
+				L1:	getfield_b_this 15;		// byte thesac/TheSacApplet.trangThai
+					sconst_2;
+					if_scmpeq L3;
+				L2:	sspush 27013;
+					invokestatic 65;		// javacard/framework/ISOException.throwIt(S)V
+				L3:	getfield_a_this 18;		// reference thesac/TheSacApplet.quanLyPin
+					invokevirtual 86;		// daXacThuc()Z
+					ifne L5;
+				L4:	sspush 27010;
+					invokestatic 65;		// javacard/framework/ISOException.throwIt(S)V
+				L5:	aload_0;
+					aload_2;
+					sspush 128;
+					invokespecial 83;		// thesac/TheSacApplet.kiemDoDai([BS)V
+					aload_0;
+					aload_1;
+					sspush 128;
+					invokespecial 77;		// thesac/TheSacApplet.nhanDu(Ljavacard/framework/APDU;S)V
+					getfield_a_this 19;		// reference thesac/TheSacApplet.hoSo
+					aload_2;
+					sconst_5;
+					invokevirtual 91;		// ghi([BS)V
+					return;
+		}
+
+		.method private kiemDoDai([BS)V {
+			.stack 2;
+			.locals 0;
+
+				L0:	aload_1;
+					sconst_4;
+					baload;
+					sspush 255;
+					sand;
+					sload_2;
+					if_scmpeq L2;
+				L1:	sspush 26368;
+					invokestatic 65;		// javacard/framework/ISOException.throwIt(S)V
+				L2:	return;
+		}
+
+		.method private xoaDuLieu([BS)V {
+			.stack 4;
+			.locals 0;
+
+				L0:	aload_1;
+					sconst_5;
+					sload_2;
+					sconst_0;
+					invokestatic 26;		// javacard/framework/Util.arrayFillNonAtomic([BSSB)S
+					pop;
+					return;
+		}
+
+		.method private nhanDu(Ljavacard/framework/APDU;S)V {
+			.stack 3;
+			.locals 2;
+
+			.descriptor	Ljavacard/framework/APDU;	1.10;
+
+				L0:	aload_1;
+					invokevirtual 92;		// setIncomingAndReceive()S
+					sstore_3;
+				L1:	sload_3;
+					sload_2;
+					if_scmpge L7;
+				L2:	aload_1;
+					sconst_5;
+					sload_3;
+					sadd;
+					invokevirtual 93;		// receiveBytes(S)S
+					sstore 4;
+				L3:	sload 4;
+					ifgt L5;
+				L4:	sspush 26368;
+					invokestatic 65;		// javacard/framework/ISOException.throwIt(S)V
+				L5:	sload_3;
+					sload 4;
+					sadd;
+					sstore_3;
+				L6:	goto L1;
+				L7:	return;
+		}
+
+	}
+
+}

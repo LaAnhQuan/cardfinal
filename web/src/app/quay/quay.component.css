@@ -1,0 +1,51 @@
+:host { display: block; max-width: 960px; margin: 0 auto; padding: 16px; }
+
+section {
+  background: var(--nen-the);
+  border: 1px solid var(--vien);
+  border-radius: 10px;
+  padding: 16px 20px;
+  margin-bottom: 16px;
+}
+
+h2 { font-size: 1.05rem; margin: 0 0 12px; }
+
+.the-dong { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.nhan { font-size: .8rem; color: var(--chu-phu); }
+.ma-the { font-size: 1.6rem; font-weight: 700; font-family: ui-monospace, Consolas, monospace; }
+.nhan-trang-thai { padding: 4px 12px; border-radius: 999px; font-weight: 600; background: #e5e7eb; color: #374151; }
+.tt-1 { background: #fef3c7; color: #92400e; }
+.tt-2 { background: #d1fae5; color: #065f46; }
+.tt-3, .tt-4 { background: #fee2e2; color: #991b1b; }
+.so-lan { display: flex; gap: 20px; margin-top: 10px; flex-wrap: wrap; }
+.che-do { margin-top: 6px; font-size: .8rem; color: var(--chu-phu); }
+
+.nut-dong { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+
+.luoi { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.luoi section { margin-bottom: 0; }
+.luoi + section { margin-top: 16px; }
+
+form label { display: block; margin-bottom: 10px; font-size: .9rem; }
+form input { display: block; width: 100%; margin-top: 4px; }
+.hang { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+.hang label { margin-bottom: 0; flex: 1; min-width: 160px; }
+
+.ho-so { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 16px; }
+.ho-so label:first-child { grid-column: 1 / -1; }
+.ho-so .nut-dong { grid-column: 1 / -1; margin-top: 0; }
+small { color: var(--chu-phu); }
+small.qua { color: var(--do); font-weight: 600; }
+
+.goi-y { font-size: .85rem; color: var(--chu-phu); margin: 8px 0 0; }
+
+.thong-bao {
+  padding: 10px 14px; border-radius: 8px; margin-bottom: 16px;
+  background: #d1fae5; color: #065f46; border: 1px solid #a7f3d0;
+}
+.thong-bao.loi { background: #fee2e2; color: #991b1b; border-color: #fecaca; }
+
+.phieu { border: 2px dashed var(--chinh); }
+.phieu-so { display: flex; gap: 32px; flex-wrap: wrap; margin: 12px 0; }
+.phieu-so div { display: flex; flex-direction: column; }
+.phieu-so .so { font-size: 1.8rem; font-weight: 700; letter-spacing: 3px; font-family: ui-monospace, Consolas, monospace; }
