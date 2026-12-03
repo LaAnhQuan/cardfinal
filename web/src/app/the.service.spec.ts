@@ -15,6 +15,18 @@ describe('TheService', () => {
 
   afterEach(() => http.verify());
 
+  it('ghi va doc anh dai dien', async () => {
+    const g = the.ghiAnh('/9j/AA==');
+    const r1 = http.expectOne(BRIDGE + '/anh');
+    expect(r1.request.method).toBe('PUT');
+    expect(r1.request.body).toEqual({ anh: '/9j/AA==' });
+    r1.flush({ ok: true });
+    await g;
+    const d = the.docAnh();
+    http.expectOne(BRIDGE + '/anh').flush({ ok: true, anh: '/9j/BB==' });
+    expect(await d).toBe('/9j/BB==');
+  });
+
   it('doc trang thai', async () => {
     const p = the.trangThai();
     const req = http.expectOne(BRIDGE + '/trang-thai');

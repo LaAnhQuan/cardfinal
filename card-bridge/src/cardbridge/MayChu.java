@@ -75,6 +75,8 @@ final class MayChu {
             case "POST /api/pin/mo-khoa" -> dv.moKhoaPin(v.get("puk"), v.get("pinMoi"));
             case "GET /api/ho-so" -> kq.put("hoSo", dv.docHoSo());
             case "PUT /api/ho-so" -> dv.ghiHoSo(v);
+            case "GET /api/anh" -> kq.put("anh", dv.docAnh());
+            case "PUT /api/anh" -> dv.ghiAnh(v.get("anh"));
             case "GET /api/khoa-cong-khai" -> kq.putAll(dv.khoaCongKhai());
             case "POST /api/rut-the" -> dv.rutThe();
             case "POST /api/the-moi" -> dv.theMoi();

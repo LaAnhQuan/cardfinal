@@ -1,7 +1,10 @@
 package cardbridge;
 
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
+import java.util.Arrays;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -81,6 +84,41 @@ final class DichVuThe {
         gui(0x21, HoSo.sangByte(hoSo), -1, THE_KHONG_DUNG, false);
     }
 
+    static final int DAI_ANH = 8192;
+    private static final int GOI_ANH = 240;
+
+    /** Ghi anh dai dien (base64 JPEG, toi da 8192 byte). Chuoi rong = xoa anh. */
+    synchronized void ghiAnh(String base64) {
+        byte[] a;
+        try {
+            a = Base64.getDecoder().decode(base64 == null ? "" : base64.trim());
+        } catch (IllegalArgumentException e) {
+            throw new LoiThe(400, "Ảnh không đúng định dạng base64");
+        }
+        if (a.length > DAI_ANH)
+            throw new LoiThe(400, "Ảnh quá lớn (" + a.length + " byte), tối đa " + DAI_ANH + " byte");
+        if (a.length > 0 && (a.length < 2 || (a[0] & 0xFF) != 0xFF || (a[1] & 0xFF) != 0xD8))
+            throw new LoiThe(400, "Ảnh phải là JPEG");
+        if (a.length == 0) {
+            gui(0x22, 0, null, -1, THE_KHONG_DUNG, false);
+            return;
+        }
+        for (int vt = 0; vt < a.length; vt += GOI_ANH)
+            gui(0x22, vt, Arrays.copyOfRange(a, vt, Math.min(a.length, vt + GOI_ANH)), -1, THE_KHONG_DUNG, false);
+    }
+
+    /** Doc anh dai dien, tra ve base64 ("" neu chua co). */
+    synchronized String docAnh() {
+        ByteArrayOutputStream ra = new ByteArrayOutputStream();
+        for (int vt = 0; vt <= DAI_ANH; vt += GOI_ANH) {
+            byte[] goi = gui(0x23, vt, null, GOI_ANH,
+                "Chưa đọc được ảnh: thẻ chưa phát hành hoặc khách chưa đổi PIN tạm", false);
+            ra.write(goi, 0, goi.length);
+            if (goi.length < GOI_ANH) break;
+        }
+        return Base64.getEncoder().encodeToString(ra.toByteArray());
+    }
+
     synchronized Map<String, Object> khoaCongKhai() {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("modulus", Hex.sang(gui(0x03, null, 0x80, "Thẻ chưa phát hành", false)));
@@ -103,10 +141,17 @@ final class DichVuThe {
 
     /** Gui lenh CLA 80, P1 P2 = 00. le < 0: khong co Le. Tra ve du lieu (bo SW). */
     private byte[] gui(int ins, byte[] data, int le, String khiSaiTrangThai, boolean laPuk) {
+        return gui(ins, 0, data, le, khiSaiTrangThai, laPuk);
+    }
+
+    /** Gui lenh CLA 80 voi P1P2 (16 bit). */
+    private byte[] gui(int ins, int p1p2, byte[] data, int le, String khiSaiTrangThai, boolean laPuk) {
         int n = data == null ? 0 : data.length;
         byte[] c = new byte[4 + (n > 0 ? 1 + n : 0) + (le >= 0 ? 1 : 0)];
         c[0] = (byte) 0x80;
         c[1] = (byte) ins;
+        c[2] = (byte) (p1p2 >> 8);
+        c[3] = (byte) p1p2;
         int i = 4;
         if (n > 0) {
             c[i++] = (byte) n;

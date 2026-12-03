@@ -109,6 +109,25 @@
     <section>
       <h2>5. Hồ sơ trên thẻ</h2>
       @if (!daXacThuc()) { <p class="goi-y">Cần kiểm tra PIN trước.</p> }
+      <div class="anh-dong">
+        <div class="anh-khung">
+          @if (anhUrl()) {
+            <img data-test="anh" [src]="anhUrl()" alt="Ảnh đại diện">
+          } @else {
+            <span>Chưa có ảnh</span>
+          }
+        </div>
+        <div>
+          <div class="nhan">Ảnh đại diện</div>
+          <label class="nut-tep">Chọn ảnh…
+            <input type="file" accept="image/*" (change)="chonAnh($event)" [disabled]="dangChay()">
+          </label>
+          @if (anh()) {
+            <button type="button" class="phu" (click)="anh.set('')" [disabled]="dangChay()">Bỏ ảnh</button>
+          }
+          <p class="goi-y">Tự cắt và thu nhỏ còn 96×120, nén JPEG. Đang dùng {{ soByteAnh() }}/{{ anhToiDa }} byte.</p>
+        </div>
+      </div>
       <form (ngSubmit)="ghiHoSo()" class="ho-so">
         @for (f of truongHoSo; track f.ten) {
           <label>{{ f.nhan }}

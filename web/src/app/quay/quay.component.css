@@ -49,3 +49,17 @@ small.qua { color: var(--do); font-weight: 600; }
 .phieu-so { display: flex; gap: 32px; flex-wrap: wrap; margin: 12px 0; }
 .phieu-so div { display: flex; flex-direction: column; }
 .phieu-so .so { font-size: 1.8rem; font-weight: 700; letter-spacing: 3px; font-family: ui-monospace, Consolas, monospace; }
+
+.anh-dong { display: flex; gap: 16px; align-items: flex-start; margin-bottom: 12px; }
+.anh-khung {
+  width: 96px; height: 120px; flex: none;
+  border: 1px solid var(--vien); border-radius: 6px; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  background: #f8fafc; color: #94a3b8; font-size: .8rem; text-align: center;
+}
+.anh-khung img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.nut-tep {
+  display: inline-block; cursor: pointer; margin: 6px 8px 0 0; padding: 6px 12px;
+  border-radius: 6px; background: var(--chinh); color: #fff;
+}
+.nut-tep input { display: none; }

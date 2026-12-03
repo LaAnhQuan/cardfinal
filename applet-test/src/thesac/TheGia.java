@@ -30,10 +30,14 @@ public class TheGia {
     public void camLai() { sim.reset(); chon(); }
 
     /** Gui APDU: CLA INS P1 P2 [Lc du lieu] [Le]. le < 0 = khong gui Le. Tra ve SW. */
-    public int gui(int cla, int ins, byte[] data, int le) {
+    public int gui(int cla, int ins, byte[] data, int le) { return gui(cla, ins, 0, data, le); }
+
+    /** Gui APDU co P1P2 (16 bit). */
+    public int gui(int cla, int ins, int p1p2, byte[] data, int le) {
         int n = data == null ? 0 : data.length;
         byte[] c = new byte[4 + (n > 0 ? 1 + n : 0) + (le >= 0 ? 1 : 0)];
         c[0] = (byte) cla; c[1] = (byte) ins;
+        c[2] = (byte) (p1p2 >> 8); c[3] = (byte) p1p2;
         int i = 4;
         if (n > 0) { c[i++] = (byte) n; System.arraycopy(data, 0, c, i, n); i += n; }
         if (le >= 0) c[i] = (byte) le;

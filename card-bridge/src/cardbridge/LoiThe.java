@@ -36,6 +36,8 @@ final class LoiThe extends RuntimeException {
             case 0x6985 -> new LoiThe(409, khiSaiTrangThai, ma, null);
             case 0x6A80 -> new LoiThe(400, "Dữ liệu không hợp lệ", ma, null);
             case 0x6700 -> new LoiThe(400, "Sai độ dài dữ liệu", ma, null);
+            case 0x6A84 -> new LoiThe(400, "Ảnh quá lớn so với bộ nhớ thẻ", ma, null);
+            case 0x6B00 -> new LoiThe(400, "Sai vị trí ghi/đọc ảnh", ma, null);
             case 0x6D00 -> new LoiThe(400, "Thẻ không hỗ trợ lệnh này", ma, null);
             default -> new LoiThe(500, "Lỗi thẻ (SW " + ma + ")", ma, null);
         };

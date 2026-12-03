@@ -70,6 +70,18 @@ class MayChuTest {
     }
 
     @Test
+    void anhQuaHttp() throws Exception {
+        String pin = Json.doc(goi("POST", "/api/phat-hanh", "{\"maThe\":\"EV000001\"}").body()).get("pinTam");
+        goi("POST", "/api/pin/xac-thuc", "{\"pin\":\"" + pin + "\"}");
+        goi("POST", "/api/pin/doi", "{\"pinCu\":\"" + pin + "\",\"pinMoi\":\"654321\"}");
+        String a = AnhTest.b64(AnhTest.jpeg(2000));
+        assertEquals(200, goi("PUT", "/api/anh", "{\"anh\":\"" + a + "\"}").statusCode());
+        HttpResponse<String> r = goi("GET", "/api/anh", null);
+        assertEquals(200, r.statusCode());
+        assertEquals(a, Json.doc(r.body()).get("anh"));
+    }
+
+    @Test
     void corsChoAngular() throws Exception {
         HttpResponse<String> r = goi("OPTIONS", "/api/ho-so", null);
         assertEquals(204, r.statusCode());

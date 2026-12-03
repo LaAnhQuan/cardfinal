@@ -54,6 +54,8 @@ public class TheSacApplet extends Applet implements Ma
 		case INS_UNBLOCK_PIN:   moKhoaPin(apdu, buf);  break;
 		case INS_READ_PROFILE:  docHoSo(apdu, buf);    break;
 		case INS_WRITE_PROFILE: ghiHoSo(apdu, buf);    break;
+		case INS_WRITE_PHOTO:   ghiAnh(apdu, buf);     break;
+		case INS_READ_PHOTO:    docAnh(apdu, buf);     break;
 		default: ISOException.throwIt(ISO7816.SW_INS_NOT_SUPPORTED);
 		}
 	}
@@ -190,6 +192,44 @@ public class TheSacApplet extends Applet implements Ma
 		kiemDoDai(buf, DAI_HO_SO);
 		nhanDu(apdu, DAI_HO_SO);
 		hoSo.ghi(buf, ISO7816.OFFSET_CDATA);
+	}
+
+	// WRITE_PHOTO: P1P2 = vi tri, du lieu = mot goi anh (toi da 255 byte).
+	// Khong co du lieu va vi tri 0 = xoa anh. Cung trang thai va dieu kien PIN nhu WRITE_PROFILE.
+	private void ghiAnh(APDU apdu, byte[] buf)
+	{
+		if (trangThai != CHO_DOI_PIN && trangThai != HOAT_DONG) ISOException.throwIt(SW_SAI_TRANG_THAI);
+		if (!quanLyPin.daXacThuc()) ISOException.throwIt(SW_CHUA_XAC_THUC);
+		short vt = Util.getShort(buf, ISO7816.OFFSET_P1);
+		if (vt < 0) ISOException.throwIt(ISO7816.SW_WRONG_P1P2);
+
+		short n = apdu.setIncomingAndReceive();
+		if (n > 0) {
+			short dai = (short) (buf[ISO7816.OFFSET_LC] & 0xFF);
+			while (n < dai) {
+				short them = apdu.receiveBytes((short) (ISO7816.OFFSET_CDATA + n));
+				if (them <= 0) ISOException.throwIt(ISO7816.SW_WRONG_LENGTH);
+				n = (short) (n + them);
+			}
+		}
+		if (vt > DAI_ANH || (short) (vt + n) > DAI_ANH) ISOException.throwIt(ISO7816.SW_FILE_FULL);
+		if (vt > hoSo.doDaiAnh()) ISOException.throwIt(ISO7816.SW_WRONG_P1P2);
+		if (n == 0 && vt != 0) ISOException.throwIt(ISO7816.SW_WRONG_LENGTH);
+		hoSo.ghiAnh(vt, buf, ISO7816.OFFSET_CDATA, n);
+	}
+
+	// READ_PHOTO: P1P2 = vi tri, Le = so byte muon doc. Tra it hon Le nghia la het anh.
+	private void docAnh(APDU apdu, byte[] buf)
+	{
+		if (trangThai != HOAT_DONG) ISOException.throwIt(SW_SAI_TRANG_THAI);
+		if (!quanLyPin.daXacThuc()) ISOException.throwIt(SW_CHUA_XAC_THUC);
+		short vt = Util.getShort(buf, ISO7816.OFFSET_P1);
+		if (vt < 0) ISOException.throwIt(ISO7816.SW_WRONG_P1P2);
+
+		short le = apdu.setOutgoing();
+		short n = hoSo.docAnh(vt, buf, (short) 0, le);
+		apdu.setOutgoingLength(n);
+		apdu.sendBytes((short) 0, n);
 	}
 
 	private void kiemDoDai(byte[] buf, short dai)

@@ -15,6 +15,8 @@ public interface Ma
 	byte INS_UNBLOCK_PIN   = (byte) 0x12;
 	byte INS_READ_PROFILE  = (byte) 0x20;
 	byte INS_WRITE_PROFILE = (byte) 0x21;
+	byte INS_WRITE_PHOTO   = (byte) 0x22; // P1P2 = vi tri
+	byte INS_READ_PHOTO    = (byte) 0x23; // P1P2 = vi tri
 
 	// Trang thai the
 	byte CHUA_PHAT_HANH = (byte) 0x00;
@@ -31,6 +33,7 @@ public interface Ma
 	short DAI_ISSUE    = 154; // ma the 8 | khoa server 128 | PIN 6 | PUK 12
 	short DAI_STATUS   = 25;
 	short DAI_HO_SO    = 128; // ho ten 64 | SDT 16 | bien so 16 | loai xe 16 | cong sac 16
+	short DAI_ANH      = 8192; // anh dai dien JPEG toi da
 
 	// Vi tri trong du lieu ISSUE
 	short VT_MA_THE    = 0;

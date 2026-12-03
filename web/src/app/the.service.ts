@@ -47,6 +47,9 @@ export class TheService {
   moKhoaPin(puk: string, pinMoi: string) { return this.goi<void>('POST', '/pin/mo-khoa', { puk, pinMoi }); }
   async docHoSo(): Promise<HoSoThe> { return (await this.goi<{ hoSo: HoSoThe }>('GET', '/ho-so')).hoSo; }
   ghiHoSo(hoSo: HoSoThe) { return this.goi<void>('PUT', '/ho-so', hoSo); }
+  /** Anh dai dien JPEG dang base64 ("" = chua co anh). */
+  async docAnh(): Promise<string> { return (await this.goi<{ anh: string }>('GET', '/anh')).anh; }
+  ghiAnh(anh: string) { return this.goi<void>('PUT', '/anh', { anh }); }
   rutThe() { return this.goi<void>('POST', '/rut-the'); }
   theMoi() { return this.goi<void>('POST', '/the-moi'); }
 

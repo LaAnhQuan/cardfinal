@@ -24,7 +24,7 @@ class KhungTest {
     @Test
     void chiCoCacLenhDaKhaiBao() { // FR-010: khong co lenh an nao lam lo bi mat
         java.util.Set<Integer> co = new java.util.HashSet<>(
-            java.util.Arrays.asList(0x01, 0x02, 0x03, 0x10, 0x11, 0x12, 0x20, 0x21));
+            java.util.Arrays.asList(0x01, 0x02, 0x03, 0x10, 0x11, 0x12, 0x20, 0x21, 0x22, 0x23));
         TheGia the = new TheGia();
         for (int ins = 0; ins <= 0xFF; ins++) {
             if (co.contains(ins)) continue;

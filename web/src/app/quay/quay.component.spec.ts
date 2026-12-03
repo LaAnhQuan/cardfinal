@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { QuayComponent } from './quay.component';
+import { ANH_CAO, ANH_RONG, ANH_TOI_DA, QuayComponent, nenAnh } from './quay.component';
 import { LoiBridge, TheService, TrangThaiThe } from '../the.service';
 
 /** The gia: TheService gia lap, khong goi HTTP. */
@@ -17,6 +17,8 @@ function theGia(tt: Partial<TrangThaiThe> = {}) {
     ghiHoSo: Promise.resolve(),
     rutThe: Promise.resolve(),
     theMoi: Promise.resolve(),
+    docAnh: Promise.resolve('/9j/BB=='),
+    ghiAnh: Promise.resolve(),
   });
 }
 
@@ -77,6 +79,46 @@ describe('QuayComponent', () => {
     const f = await tao(theGia());
     expect(f.componentInstance.soByte('Á')).toBe(2);
     expect(f.componentInstance.soByte('Nguyễn')).toBe(8);
+  });
+
+  it('ghi ho so ghi ca anh', async () => {
+    const the = theGia({ trangThai: 2, tenTrangThai: 'HOAT_DONG', lanPin: 5, lanPuk: 10, maThe: 'EV000001' });
+    const f = await tao(the);
+    f.componentInstance.anh.set('/9j/AA==');
+    await f.componentInstance.ghiHoSo();
+    expect(the.ghiHoSo).toHaveBeenCalled();
+    expect(the.ghiAnh).toHaveBeenCalledWith('/9j/AA==');
+  });
+
+  it('doc ho so hien anh tu the', async () => {
+    const the = theGia({ trangThai: 2, tenTrangThai: 'HOAT_DONG', lanPin: 5, lanPuk: 10, maThe: 'EV000001' });
+    const f = await tao(the);
+    await f.componentInstance.docHoSo();
+    f.detectChanges();
+    const img = f.nativeElement.querySelector('img[data-test=anh]') as HTMLImageElement;
+    expect(img.src).toBe('data:image/jpeg;base64,/9j/BB==');
+  });
+
+  it('nen anh lon thanh JPEG 96x120 duoi 8 KB', async () => {
+    const c = document.createElement('canvas');
+    c.width = 1200; c.height = 900;
+    const g = c.getContext('2d')!;
+    for (let i = 0; i < 4000; i++) {  // anh nhieu chi tiet, kho nen
+      g.fillStyle = `hsl(${i % 360},80%,${(i * 7) % 100}%)`;
+      g.fillRect((i * 37) % 1200, (i * 53) % 900, 30, 30);
+    }
+    const tep = await new Promise<Blob>((r) => c.toBlob((b) => r(b!), 'image/png'));
+    const b64 = await nenAnh(tep);
+    const byte = atob(b64);
+    expect(byte.length).toBeLessThanOrEqual(ANH_TOI_DA);
+    expect(byte.charCodeAt(0)).toBe(0xff);
+    expect(byte.charCodeAt(1)).toBe(0xd8);
+    const anh = await createImageBitmap(new Blob([Uint8Array.from(byte, (x) => x.charCodeAt(0))]));
+    expect([anh.width, anh.height]).toEqual([ANH_RONG, ANH_CAO]);
+  });
+
+  it('tep khong phai anh bao loi', async () => {
+    await expectAsync(nenAnh(new Blob(['abc'], { type: 'text/plain' }))).toBeRejectedWithError(/không phải ảnh/);
   });
 
   it('rut the thi mat xac thuc', async () => {

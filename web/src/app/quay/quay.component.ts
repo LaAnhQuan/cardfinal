@@ -10,6 +10,43 @@ const TEN_TRANG_THAI: Record<string, string> = {
   KHOA_HAN: 'Khóa vĩnh viễn (sai PUK 10 lần)',
 };
 
+/** Anh dai dien tren the: JPEG 96x120, toi da 8192 byte (bo nho the nho). */
+export const ANH_RONG = 96;
+export const ANH_CAO = 120;
+export const ANH_TOI_DA = 8192;
+
+/** Cat giua theo ti le 4:5, thu nho con 96x120, nen JPEG giam dan chat luong den khi <= 8 KB. Tra ve base64. */
+export async function nenAnh(tep: Blob): Promise<string> {
+  let bmp: ImageBitmap;
+  try {
+    bmp = await createImageBitmap(tep);
+  } catch {
+    throw new LoiBridge('Tệp này không phải ảnh');
+  }
+  const c = document.createElement('canvas');
+  c.width = ANH_RONG;
+  c.height = ANH_CAO;
+  const g = c.getContext('2d')!;
+  let w = bmp.width;
+  let h = bmp.height;
+  if (w / h > ANH_RONG / ANH_CAO) w = (h * ANH_RONG) / ANH_CAO;
+  else h = (w * ANH_CAO) / ANH_RONG;
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, ANH_RONG, ANH_CAO);
+  g.drawImage(bmp, (bmp.width - w) / 2, (bmp.height - h) / 2, w, h, 0, 0, ANH_RONG, ANH_CAO);
+  bmp.close();
+  for (let q = 0.9; q > 0.15; q -= 0.1) {
+    const b = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/jpeg', q));
+    if (b && b.size <= ANH_TOI_DA) {
+      const byte = new Uint8Array(await b.arrayBuffer());
+      let s = '';
+      for (const x of byte) s += String.fromCharCode(x);
+      return btoa(s);
+    }
+  }
+  throw new LoiBridge('Không nén được ảnh xuống dưới 8 KB');
+}
+
 const HO_SO_TRONG: HoSoThe = { hoTen: '', soDienThoai: '', bienSo: '', loaiXe: '', congSac: '' };
 
 /** Trang quay: phat hanh the, PIN, ho so. */
@@ -50,6 +87,14 @@ export class QuayComponent implements OnInit {
   puk = '';
   pinMoiPuk = '';
   hoSo: HoSoThe = { ...HO_SO_TRONG };
+  /** Anh dai dien base64 ("" = khong co anh). */
+  anh = signal('');
+  anhUrl = computed(() => (this.anh() ? 'data:image/jpeg;base64,' + this.anh() : ''));
+  soByteAnh = computed(() => {
+    const a = this.anh();
+    return a ? Math.floor((a.length * 3) / 4) - (a.endsWith('==') ? 2 : a.endsWith('=') ? 1 : 0) : 0;
+  });
+  readonly anhToiDa = ANH_TOI_DA;
 
   async ngOnInit() {
     await this.lamMoi();
@@ -103,13 +148,15 @@ export class QuayComponent implements OnInit {
   ghiHoSo() {
     return this.chay(async () => {
       await this.the.ghiHoSo(this.hoSo);
-      return 'Đã ghi hồ sơ lên thẻ.';
+      await this.the.ghiAnh(this.anh());
+      return this.anh() ? 'Đã ghi hồ sơ và ảnh lên thẻ.' : 'Đã ghi hồ sơ lên thẻ (không có ảnh).';
     });
   }
 
   docHoSo() {
     return this.chay(async () => {
       this.hoSo = await this.the.docHoSo();
+      this.anh.set(await this.the.docAnh());
       return 'Đã đọc hồ sơ từ thẻ.';
     });
   }
@@ -128,8 +175,23 @@ export class QuayComponent implements OnInit {
       this.daXacThuc.set(false);
       this.phatHanhXong.set(null);
       this.hoSo = { ...HO_SO_TRONG };
+      this.anh.set('');
       return 'Đã đổi sang thẻ trắng mới.';
     });
+  }
+
+  /** Chon anh tu may: nen ngay, chua ghi xuong the (bam "Ghi len the"). */
+  async chonAnh(e: Event) {
+    const o = e.target as HTMLInputElement;
+    const tep = o.files?.[0];
+    o.value = '';
+    if (!tep) return;
+    try {
+      this.anh.set(await nenAnh(tep));
+      this.thongBao.set({ loai: 'ok', noiDung: `Đã nén ảnh còn ${this.soByteAnh()} byte. Bấm "Ghi lên thẻ" để lưu.` });
+    } catch (x) {
+      this.baoLoi(x);
+    }
   }
 
   soByte(s: string | null | undefined): number {
