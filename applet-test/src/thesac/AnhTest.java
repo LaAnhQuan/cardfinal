@@ -138,4 +138,43 @@ class AnhTest {
         assertEquals(0x9000, the.gui(0x20, null, 128));
         assertArrayEquals(HoSoTest.hoSoMau(), the.duLieu());
     }
+
+    // ===== Moc 2: anh luu dang AES-CBC, moi khoi 240 byte mot chuoi rieng =====
+
+    @Test
+    void boNhoTheKhongChuaAnhRo() {
+        TheGia the = DuLieuMau.theDaDoiPin();
+        byte[] a = new byte[3000];
+        java.util.Arrays.fill(a, (byte) 0x41);           // anh "toan chu A" de de thay neu lo
+        System.arraycopy("JFIF-ANH-THAT".getBytes(), 0, a, 500, 13);
+        assertEquals(0x9000, ghiAnh(the, a));
+        byte[] m = (byte[]) TheGia.truong(the.applet(), "hoSo.anh");
+        assertFalse(HoSoTest.chua(m, "JFIF-ANH-THAT".getBytes()));
+        byte[] aaa = new byte[32];
+        java.util.Arrays.fill(aaa, (byte) 0x41);
+        assertFalse(HoSoTest.chua(m, aaa));
+        assertArrayEquals(a, docAnh(the));
+    }
+
+    @Test
+    void viTriKhongBoi240Thi6B00() {
+        TheGia the = DuLieuMau.theDaDoiPin();
+        ghiAnh(the, anh(1000));
+        assertEquals(0x6B00, the.gui(0x80, GHI, 100, anh(10), -1));
+        assertEquals(0x6B00, the.gui(0x80, DOC, 100, null, GOI));
+    }
+
+    @Test
+    void goiQua240Byte6700() {
+        TheGia the = DuLieuMau.theDaDoiPin();
+        assertEquals(0x6700, the.gui(0x80, GHI, 0, anh(241), -1));
+    }
+
+    @Test
+    void anhLeCuoiKhongBoi16() {
+        TheGia the = DuLieuMau.theDaDoiPin();
+        byte[] a = anh(245); // khoi 2 chi co 5 byte
+        assertEquals(0x9000, ghiAnh(the, a));
+        assertArrayEquals(a, docAnh(the));
+    }
 }

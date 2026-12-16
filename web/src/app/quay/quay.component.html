@@ -20,6 +20,7 @@
 
   <div class="nut-dong">
     <button type="button" class="phu" (click)="lamMoi()" [disabled]="dangChay()">Đọc lại thẻ</button>
+    <button type="button" class="phu" data-test="xac-thuc-the" (click)="xacThucThe()" [disabled]="dangChay() || tt() < 1">Xác thực thẻ</button>
     <button type="button" class="phu" (click)="rutThe()" [disabled]="dangChay()">Rút thẻ &amp; cắm lại</button>
     <button type="button" class="phu" (click)="theMoi()" [disabled]="dangChay()">Đổi thẻ trắng mới</button>
   </div>
@@ -27,6 +28,13 @@
 
 @if (thongBao(); as tb) {
   <div class="thong-bao" [class.loi]="tb.loai === 'loi'" role="status">{{ tb.noiDung }}</div>
+}
+
+@if (choDangKy(); as ma) {
+  <section class="canh-bao">
+    <p>Thẻ <b>{{ ma }}</b> chưa được ghi lên server. Ghi hồ sơ lên thẻ để gửi, hoặc gửi lại nếu lần trước lỗi.</p>
+    <button type="button" data-test="gui-lai-server" (click)="guiLaiServer()" [disabled]="dangChay() || tt() < 1">Gửi lại lên server</button>
+  </section>
 }
 
 @if (phatHanhXong(); as kq) {
@@ -143,4 +151,54 @@
       @if (tt() === 1) { <p class="goi-y">Khách đổi PIN tạm xong mới đọc lại được hồ sơ.</p> }
     </section>
   }
+}
+
+@if (tt() === 2) {
+  <section data-test="nap-tien">
+    <h2>6. Nạp tiền</h2>
+    <div class="vi-dong">
+      @if (vi(); as v) {
+        <span>Số dư trên thẻ: <b>{{ tien(v.soDu) }}</b></span>
+        <span>Tổng chi sạc: {{ tien(v.tongChi) }}</span>
+        <span>Hạng: {{ tenHang[v.hang] }}</span>
+      } @else {
+        <span class="goi-y">Chưa đọc số dư.</span>
+      }
+      <button type="button" class="phu" (click)="docVi()" [disabled]="dangChay() || !daXacThuc()">Đọc số dư</button>
+    </div>
+    <form (ngSubmit)="napTien()" class="nap">
+      <label>Số tiền (đ)
+        <input name="soTienNap" type="number" min="1000" step="1000" [(ngModel)]="soTienNap">
+      </label>
+      <label>Hình thức
+        <select name="hinhThuc" [(ngModel)]="hinhThuc">
+          <option value="TIEN_MAT">Tiền mặt</option>
+          <option value="QR">Chuyển khoản QR (mô phỏng)</option>
+        </select>
+      </label>
+      @if (hinhThuc === 'QR') {
+        <label class="chon">
+          <input type="checkbox" name="daNhanTienQr" [(ngModel)]="daNhanTienQr"> Nhân viên xác nhận đã nhận tiền
+        </label>
+      }
+      <label>PIN của khách
+        <input name="pinNap" type="password" inputmode="numeric" maxlength="6" [(ngModel)]="pinNap" autocomplete="off">
+      </label>
+      <button type="submit" data-test="nap" [disabled]="dangChay()">Nạp tiền</button>
+    </form>
+    <p class="goi-y">Số dư tối đa trên thẻ 50.000.000 đ. Thẻ tự cộng và xuất biên nhận; server đối soát biên nhận.</p>
+    @if (ketQuaNap(); as kq) {
+      <div class="bien-nhan" data-test="ket-qua-nap">
+        <div>Biên nhận #{{ kq.bienNhan.counter }} — lệnh nạp {{ kq.bienNhan.maThamChieu }}</div>
+        <div>Nạp {{ tien(kq.bienNhan.soTien) }} → số dư {{ tien(kq.bienNhan.soDuSau) }}</div>
+        @if (kq.doiSoat; as d) {
+          <div>Đối soát: <span class="kq kq-{{ d.ketQua }}">{{ d.ketQua }}</span>
+            @if (d.ghiChu) { — {{ d.ghiChu }} } · số dư server {{ tien(d.soDuServer) }}</div>
+        } @else {
+          <div class="loi-chu">Chưa gửi được lên server: {{ kq.loiServer }}</div>
+        }
+      </div>
+    }
+    <p class="goi-y">Khách sạc xe tại <a routerLink="/tram">trang Trạm sạc</a>.</p>
+  </section>
 }

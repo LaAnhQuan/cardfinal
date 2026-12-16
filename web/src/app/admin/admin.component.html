@@ -1,0 +1,75 @@
+<nav class="tab">
+  <button type="button" [class.dang]="tab() === 'nguoi-dung'" (click)="chonTab('nguoi-dung')">Người dùng</button>
+  <button type="button" [class.dang]="tab() === 'the'" (click)="chonTab('the')">Thẻ</button>
+  <button type="button" [class.dang]="tab() === 'bien-nhan'" (click)="chonTab('bien-nhan')">Đối soát biên nhận</button>
+</nav>
+
+@if (thongBao(); as tb) {
+  <div class="thong-bao" [class.loi]="tb.loai === 'loi'" role="status">{{ tb.noiDung }}</div>
+}
+
+@switch (tab()) {
+  @case ('nguoi-dung') {
+    <section>
+      <h2>Tài khoản</h2>
+      <table>
+        <thead><tr><th>Tên đăng nhập</th><th>Họ tên</th><th>Vai trò</th><th>Trạng thái</th><th></th></tr></thead>
+        <tbody>
+          @for (n of nguoiDung(); track n.id) {
+            <tr>
+              <td>{{ n.tenDangNhap }}</td><td>{{ n.hoTen }}</td><td>{{ n.vaiTro }}</td>
+              <td>{{ n.hoatDong ? 'Hoạt động' : 'Đã khóa' }}</td>
+              <td><button type="button" class="phu" (click)="doiHoatDong(n)">{{ n.hoatDong ? 'Khóa' : 'Mở' }}</button></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+    <section>
+      <h2>Tạo tài khoản</h2>
+      <form (ngSubmit)="taoNguoiDung()" class="luoi">
+        <label>Tên đăng nhập <input name="ten" [(ngModel)]="moi.tenDangNhap" autocomplete="off"></label>
+        <label>Họ tên <input name="hoTen" [(ngModel)]="moi.hoTen" autocomplete="off"></label>
+        <label>Mật khẩu (≥ 8 ký tự) <input name="mk" type="password" [(ngModel)]="moi.matKhau" autocomplete="new-password"></label>
+        <label>Vai trò
+          <select name="vaiTro" [(ngModel)]="moi.vaiTro">
+            <option value="NHAN_VIEN">NHAN_VIEN — quầy</option>
+            <option value="TRAM">TRAM — trạm sạc</option>
+            <option value="ADMIN">ADMIN</option>
+          </select>
+        </label>
+        <button type="submit">Tạo</button>
+      </form>
+    </section>
+  }
+  @case ('the') {
+    <section>
+      <h2>Thẻ đã phát hành</h2>
+      <table>
+        <thead><tr><th>Mã thẻ</th><th>Chủ thẻ</th><th>Số dư</th><th>Tổng chi</th><th>Hạng</th><th>Counter</th></tr></thead>
+        <tbody>
+          @for (t of dsThe(); track t.maThe) {
+            <tr><td>{{ t.maThe }}</td><td>{{ t.hoTen }}</td><td>{{ tien(t.soDu) }}</td><td>{{ tien(t.tongChi) }}</td>
+              <td>{{ tenHang[t.hang] }}</td><td>{{ t.counterCuoi }}</td></tr>
+          } @empty { <tr><td colspan="6">Chưa có thẻ.</td></tr> }
+        </tbody>
+      </table>
+    </section>
+  }
+  @case ('bien-nhan') {
+    <section>
+      <h2>Biên nhận</h2>
+      <label class="chon"><input type="checkbox" [(ngModel)]="chiCanXem" (change)="taiLai()"> Chỉ biên nhận CAN_XEM</label>
+      <table>
+        <thead><tr><th>Thẻ</th><th>#</th><th>Loại</th><th>Tham chiếu</th><th>Số tiền</th><th>Số dư sau</th><th>Kết quả</th><th>Ghi chú</th></tr></thead>
+        <tbody>
+          @for (b of dsBienNhan(); track b.id) {
+            <tr><td>{{ b.maThe }}</td><td>{{ b.counter }}</td><td>{{ b.loai === 1 ? 'Nạp' : 'Sạc' }}</td>
+              <td>{{ b.maThamChieu }}</td><td>{{ tien(b.soTien) }}</td><td>{{ tien(b.soDuSau) }}</td>
+              <td class="kq-{{ b.ketQua }}">{{ b.ketQua }}</td><td>{{ b.ghiChu }}</td></tr>
+          } @empty { <tr><td colspan="8">Không có biên nhận.</td></tr> }
+        </tbody>
+      </table>
+    </section>
+  }
+}

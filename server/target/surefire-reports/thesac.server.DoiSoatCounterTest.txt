@@ -1,0 +1,4 @@
+-------------------------------------------------------------------------------
+Test set: thesac.server.DoiSoatCounterTest
+-------------------------------------------------------------------------------
+Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 8.178 s -- in thesac.server.DoiSoatCounterTest

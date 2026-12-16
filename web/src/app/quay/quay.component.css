@@ -63,3 +63,15 @@ small.qua { color: var(--do); font-weight: 600; }
   border-radius: 6px; background: var(--chinh); color: #fff;
 }
 .nut-tep input { display: none; }
+
+.canh-bao { border: 2px solid #f59e0b; background: #fffbeb; }
+.vi-dong { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.nap { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0 16px; align-items: end; }
+.nap select { display: block; width: 100%; margin-top: 4px; }
+.nap .chon input { display: inline; width: auto; }
+.bien-nhan { margin-top: 12px; padding: 10px 14px; border-radius: 8px; background: #f1f5f9; font-family: ui-monospace, Consolas, monospace; font-size: .9rem; }
+.kq { font-weight: 700; }
+.kq-HOP_LE { color: #065f46; }
+.kq-DA_NHAN { color: #1d4ed8; }
+.kq-CAN_XEM { color: #b45309; }
+.loi-chu { color: var(--do); }

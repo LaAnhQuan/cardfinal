@@ -10,6 +10,7 @@ public interface Ma
 	byte INS_GET_STATUS = (byte) 0x01;
 	byte INS_ISSUE      = (byte) 0x02;
 	byte INS_GET_PUBKEY = (byte) 0x03;
+	byte INS_AUTHENTICATE = (byte) 0x04; // moc 2: the ky so ngau nhien (TK moc 2 ghi 30, doi vi 30 la GET_BALANCE)
 	byte INS_VERIFY_PIN    = (byte) 0x10;
 	byte INS_CHANGE_PIN    = (byte) 0x11;
 	byte INS_UNBLOCK_PIN   = (byte) 0x12;
@@ -17,6 +18,13 @@ public interface Ma
 	byte INS_WRITE_PROFILE = (byte) 0x21;
 	byte INS_WRITE_PHOTO   = (byte) 0x22; // P1P2 = vi tri
 	byte INS_READ_PHOTO    = (byte) 0x23; // P1P2 = vi tri
+	// Moc 3 buoc 1: vi va phien sac (specs/002-vi-phien-sac/contracts/apdu.md)
+	byte INS_GET_BALANCE      = (byte) 0x30;
+	byte INS_TOPUP            = (byte) 0x32;
+	byte INS_BEGIN_SESSION    = (byte) 0x40;
+	byte INS_END_SESSION      = (byte) 0x41;
+	byte INS_GET_SESSION      = (byte) 0x42;
+	byte INS_GET_LAST_RECEIPT = (byte) 0x43;
 
 	// Trang thai the
 	byte CHUA_PHAT_HANH = (byte) 0x00;
@@ -34,6 +42,17 @@ public interface Ma
 	short DAI_STATUS   = 25;
 	short DAI_HO_SO    = 128; // ho ten 64 | SDT 16 | bien so 16 | loai xe 16 | cong sac 16
 	short DAI_ANH      = 8192; // anh dai dien JPEG toi da
+	short DAI_THACH_THUC = 16; // so ngau nhien R cua AUTHENTICATE
+	short DAI_SO         = 4;   // so tien, so du, counter, ma tram, thoi diem
+	short DAI_MA         = 8;   // ma lenh nap, ma phien
+	short DAI_BIEN_NHAN  = 46;
+	short DAI_CHU_KY     = 128;
+	short DAI_TRA_BIEN_NHAN = 174; // bien nhan 46 | chu ky 128
+	short DAI_TOPUP      = 16;  // so tien 4 | ma lenh 8 | thoi diem 4 (buoc 2: + chu ky 128)
+	short DAI_BEGIN      = 16;  // ma phien 8 | ma tram 4 | thoi diem 4
+	short DAI_END        = 20;  // ma phien 8 | so tien 4 | Wh 4 | thoi diem 4
+	short DAI_GET_SESSION = 17;
+	short DAI_GET_BALANCE = 9;
 
 	// Vi tri trong du lieu ISSUE
 	short VT_MA_THE    = 0;
@@ -47,4 +66,6 @@ public interface Ma
 	short SW_CHUA_XAC_THUC  = (short) 0x6982;
 	short SW_DA_BI_KHOA     = (short) 0x6983;
 	short SW_SAI_PIN        = (short) 0x63C0; // | so lan con lai
+	short SW_SO_DU          = (short) 0x6A84; // khong du so du / vuot so du toi da (anh: het bo nho)
+	short SW_DA_THUC_HIEN   = (short) 0x6A88; // lenh da lam, bien nhan gan nhat da thay
 }

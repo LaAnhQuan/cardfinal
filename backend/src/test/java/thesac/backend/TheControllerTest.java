@@ -108,6 +108,16 @@ class TheControllerTest {
     }
 
     @Test
+    void xacThucTheQuaHttp() throws Exception {
+        assertEquals(409, goi("POST", "/api/xac-thuc-the", null).statusCode()); // the trang
+        goi("POST", "/api/phat-hanh", "{\"maThe\":\"EV000001\"}");
+        JsonNode j = doc(goi("POST", "/api/xac-thuc-the", null));
+        assertTrue(j.get("ok").asBoolean());
+        assertTrue(j.get("thatThe").asBoolean());
+        assertEquals("EV000001", j.get("maThe").asText());
+    }
+
+    @Test
     void rutTheMatXacThuc() throws Exception {
         theSanSang();
         assertEquals(200, goi("POST", "/api/rut-the", null).statusCode());
@@ -152,5 +162,48 @@ class TheControllerTest {
         HttpResponse<String> r = goi("POST", "/api/phat-hanh", "{maThe");
         assertEquals(400, r.statusCode());
         assertFalse(doc(r).get("ok").asBoolean());
+    }
+
+    // ---------- Moc 3 buoc 1 ----------
+
+    @Test
+    void napVaPhienQuaHttp() throws Exception {
+        theSanSang();
+        assertEquals(200, goi("POST", "/api/pin/xac-thuc", "{\"pin\":\"654321\"}").statusCode());
+        JsonNode t = doc(goi("GET", "/api/trang-thai", null));
+        assertEquals(0, t.get("hang").asInt());
+        assertFalse(t.get("coPhien").asBoolean());
+        assertEquals("0", t.get("maLenhCuoi").asText());
+        assertTrue(doc(goi("GET", "/api/bien-nhan", null)).get("bienNhan").isNull());
+        assertFalse(doc(goi("GET", "/api/phien", null)).get("coPhien").asBoolean());
+
+        JsonNode nap = doc(goi("POST", "/api/nap", "{\"soTien\":500000,\"maLenh\":\"1\"}"));
+        assertTrue(nap.get("ok").asBoolean());
+        assertEquals(500000, nap.get("bienNhan").get("soDuSau").asLong());
+        assertEquals(500000, doc(goi("GET", "/api/vi", null)).get("soDu").asLong());
+
+        assertEquals(400, goi("POST", "/api/nap", "{\"soTien\":0,\"maLenh\":\"2\"}").statusCode());
+        assertEquals(400, goi("POST", "/api/nap", "{\"soTien\":1000,\"maLenh\":\"-1\"}").statusCode());
+
+        assertEquals(200, goi("POST", "/api/phien/bat-dau",
+            "{\"maPhien\":\"9007199254740993\",\"maTram\":1}").statusCode());
+        JsonNode p = doc(goi("GET", "/api/phien", null));
+        assertEquals("9007199254740993", p.get("maPhien").asText()); // > 2^53 van dung vi la chuoi
+        JsonNode kt = doc(goi("POST", "/api/phien/ket-thuc",
+            "{\"maPhien\":\"9007199254740993\",\"soTien\":12500,\"wh\":3500}"));
+        assertEquals(2, kt.get("bienNhan").get("loai").asInt());
+        assertEquals(487500, kt.get("bienNhan").get("soDuSau").asLong());
+        assertEquals("9007199254740993", kt.get("bienNhan").get("maThamChieu").asText());
+    }
+
+    @Test
+    void napVuotToiDaQuaHttp() throws Exception {
+        theSanSang();
+        goi("POST", "/api/pin/xac-thuc", "{\"pin\":\"654321\"}");
+        goi("POST", "/api/nap", "{\"soTien\":50000000,\"maLenh\":\"1\"}");
+        HttpResponse<String> r = goi("POST", "/api/nap", "{\"soTien\":1,\"maLenh\":\"2\"}");
+        assertEquals(400, r.statusCode());
+        assertEquals("6A84", doc(r).get("sw").asText());
+        assertTrue(doc(r).get("loi").asText().contains("vượt mức tối đa"));
     }
 }

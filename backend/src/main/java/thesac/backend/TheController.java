@@ -82,6 +82,51 @@ class TheController {
         return ok(dv.khoaCongKhai());
     }
 
+    /** Moc 2: xac thuc the bang RSA. Khong can PIN. */
+    @PostMapping("/xac-thuc-the")
+    Map<String, Object> xacThucThe() {
+        return ok(dv.xacThucThe());
+    }
+
+    // ---------- Moc 3 buoc 1: vi va phien sac ----------
+
+    @GetMapping("/vi")
+    Map<String, Object> vi() { return ok(dv.vi()); }
+
+    @PostMapping("/nap")
+    Map<String, Object> nap(@RequestBody Map<String, Object> v) {
+        return ok(dv.nap(so(v, "soTien"), chuoi(v, "maLenh")));
+    }
+
+    @PostMapping("/phien/bat-dau")
+    Map<String, Object> batDauPhien(@RequestBody Map<String, Object> v) {
+        dv.batDauPhien(chuoi(v, "maPhien"), so(v, "maTram"));
+        return ok(null);
+    }
+
+    @PostMapping("/phien/ket-thuc")
+    Map<String, Object> ketThucPhien(@RequestBody Map<String, Object> v) {
+        return ok(dv.ketThucPhien(chuoi(v, "maPhien"), so(v, "soTien"), so(v, "wh")));
+    }
+
+    @GetMapping("/phien")
+    Map<String, Object> phien() { return ok(dv.phien()); }
+
+    @GetMapping("/bien-nhan")
+    Map<String, Object> bienNhan() { return ok(dv.bienNhanCuoi()); }
+
+    private static long so(Map<String, Object> v, String ten) {
+        Object o = v.get(ten);
+        if (o instanceof Number n && n.doubleValue() == n.longValue()) return n.longValue();
+        if (o instanceof String s && s.matches("-?\\d{1,18}")) return Long.parseLong(s);
+        throw new LoiThe(400, "Thiếu hoặc sai trường " + ten);
+    }
+
+    private static String chuoi(Map<String, Object> v, String ten) {
+        Object o = v.get(ten);
+        return o == null ? null : o.toString();
+    }
+
     @PostMapping("/rut-the")
     Map<String, Object> rutThe() {
         dv.rutThe();

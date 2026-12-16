@@ -1,0 +1,129 @@
+<section class="dau">
+  <div>
+    <div class="nhan">Trạm {{ maTram }}</div>
+    <div class="ten-tram">{{ tram()?.ten ?? 'Chưa đọc được thông tin trạm' }}</div>
+    @if (tram(); as t) {
+      <div class="goi-y">{{ t.loaiCong }} · {{ t.congSuatToiDaW / 1000 }} kW · {{ tien(t.giaKwh) }}/kWh</div>
+    }
+  </div>
+  <ol class="buoc">
+    <li [class.dang]="buoc() === 'cam'">Cắm thẻ</li>
+    <li [class.dang]="buoc() === 'pin'">PIN</li>
+    <li [class.dang]="buoc() === 'san-sang'">Bắt đầu</li>
+    <li [class.dang]="buoc() === 'dang-sac'">Đang sạc</li>
+    <li [class.dang]="buoc() === 'xong'">Biên nhận</li>
+  </ol>
+</section>
+
+@if (thongBao(); as tb) {
+  <div class="thong-bao" [class.loi]="tb.loai === 'loi'" [class.vang]="tb.loai === 'vang'" role="status">{{ tb.noiDung }}</div>
+}
+
+@switch (buoc()) {
+  @case ('cam') {
+    <section>
+      <h2>1. Cắm thẻ vào đầu đọc</h2>
+      <button type="button" data-test="cam-the" (click)="camThe()" [disabled]="dangChay()">Đọc thẻ</button>
+      <p class="goi-y">Trạm đọc trạng thái thẻ, phiên dở (nếu có) và gửi biên nhận gần nhất lên server.</p>
+    </section>
+  }
+  @case ('pin') {
+    <section>
+      <h2>2. Nhập PIN — thẻ {{ trangThai()?.maThe }}</h2>
+      <form (ngSubmit)="nhapPin()" class="hang">
+        <label>PIN
+          <input name="pin" type="password" inputmode="numeric" maxlength="6" [(ngModel)]="pin" autocomplete="off">
+        </label>
+        <button type="submit" data-test="nhap-pin" [disabled]="dangChay()">Xác nhận</button>
+      </form>
+    </section>
+  }
+  @case ('san-sang') {
+    <section class="khach">
+      <div class="anh-khung">
+        @if (anhUrl()) { <img [src]="anhUrl()" alt="Ảnh chủ thẻ"> } @else { <span>Không có ảnh</span> }
+      </div>
+      <div class="so-lieu">
+        <div><span class="nhan">Thẻ</span><b>{{ trangThai()?.maThe }}</b></div>
+        <div><span class="nhan">Số dư</span><b class="lon">{{ tien(soDu()) }}</b></div>
+        <div><span class="nhan">Hạng</span><b>{{ tenHang[hang()] }}</b> (giảm {{ phanTramGiam() }}%)</div>
+        <div><span class="nhan">Giá</span>{{ tien(giaKwh()) }}/kWh</div>
+      </div>
+    </section>
+    @if (phienDo(); as ma) {
+      <section class="canh-bao">
+        <h2>Phiên sạc chưa kết thúc</h2>
+        <p>Thẻ còn phiên <code>{{ ma }}</code> (ví dụ trạm mất kết nối giữa chừng). Kết thúc để trừ tiền đúng phần đã sạc.</p>
+        <button type="button" data-test="ket-thuc-phien-do" (click)="ketThucPhienDo()" [disabled]="dangChay()">Kết thúc phiên dở</button>
+      </section>
+    } @else {
+      <section>
+        <h2>3. Bắt đầu sạc</h2>
+        @if (!duTien()) {
+          <p class="loi-chu">Số dư dưới {{ tien(tram()?.soDuToiThieu) }}, vui lòng nạp tiền tại <a routerLink="/quay">quầy</a>.</p>
+        }
+        <div class="hang">
+          <label>Tốc độ mô phỏng
+            <select name="tocDo" [(ngModel)]="tocDo">
+              <option [ngValue]="1">×1 (thật)</option>
+              <option [ngValue]="10">×10</option>
+              <option [ngValue]="100">×100</option>
+            </select>
+          </label>
+          <button type="button" data-test="bat-dau" (click)="batDau()" [disabled]="dangChay() || !duTien()">Bắt đầu sạc</button>
+        </div>
+      </section>
+    }
+  }
+  @case ('dang-sac') {
+    <section class="dang-sac">
+      <h2>4. Đang sạc ⚡</h2>
+      <div class="so-lieu lon-dong">
+        <div><span class="nhan">Điện năng</span><b class="lon">{{ kwh(wh()) }} kWh</b></div>
+        <div><span class="nhan">Thành tiền</span><b class="lon">{{ tien(soTien()) }}</b></div>
+        <div><span class="nhan">Số dư còn lại</span><b class="lon" [class.loi-chu]="conLai() < canhBao">{{ tien(conLai()) }}</b></div>
+      </div>
+      <div class="hang">
+        <label>Tốc độ mô phỏng
+          <select name="tocDo2" [(ngModel)]="tocDo">
+            <option [ngValue]="1">×1</option>
+            <option [ngValue]="10">×10</option>
+            <option [ngValue]="100">×100</option>
+          </select>
+        </label>
+        <button type="button" data-test="dung-sac" (click)="dungSac()" [disabled]="dangChay()">Dừng sạc</button>
+      </div>
+      <p class="goi-y">Giá {{ tien(giaKwh()) }}/kWh, giảm {{ phanTramGiam() }}%. Tiến độ gửi server mỗi 5 giây. Trạm tự dừng trước khi vượt số dư.</p>
+    </section>
+  }
+  @case ('xong') {
+    <section>
+      <h2>5. Biên nhận</h2>
+      @if (bienNhan(); as b) {
+        <div class="bien-nhan" data-test="bien-nhan">
+          <div>Biên nhận #{{ b.counter }} — phiên {{ b.maThamChieu }} — trạm {{ b.maTram }}</div>
+          <div>Điện năng: {{ kwh(b.wh) }} kWh</div>
+          <div>Đã trừ: <b>{{ tien(b.soTien) }}</b></div>
+          <div>Số dư sau: <b>{{ tien(b.soDuSau) }}</b> · Tổng chi: {{ tien(b.tongChiSau) }}</div>
+          @if (doiSoat(); as d) {
+            <div>Đối soát: <span class="kq kq-{{ d.ketQua }}">{{ d.ketQua }}</span>
+              @if (d.ghiChu) { — {{ d.ghiChu }} } · số dư server {{ tien(d.soDuServer) }}</div>
+          } @else if (loiGuiServer()) {
+            <div class="loi-chu">Chưa gửi được lên server: {{ loiGuiServer() }} (lần cắm thẻ sau sẽ gửi lại)</div>
+          }
+        </div>
+      } @else {
+        <p>Lệnh đã thực hiện trước đó; xem biên nhận trên server.</p>
+      }
+      <div class="nut-dong">
+        <button type="button" (click)="phienMoi()" [disabled]="dangChay()">Sạc tiếp</button>
+      </div>
+    </section>
+  }
+}
+
+<section class="phu-dong">
+  <button type="button" class="phu" (click)="rutThe()" [disabled]="dangChay()">Rút thẻ &amp; cắm lại</button>
+  <button type="button" class="phu" data-test="mat-ket-noi" (click)="moPhongMatKetNoi()">Mô phỏng mất kết nối</button>
+  <span class="goi-y">"Mô phỏng mất kết nối" bỏ mọi thứ trang đang giữ (như tải lại trang) để thử phiên dở.</span>
+</section>

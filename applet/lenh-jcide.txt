@@ -59,3 +59,55 @@
 
 # 17. GET_PUBKEY -> 128 byte khoa cong khai + 9000
 /send 8003000080
+
+# ===== MOC 2 =====
+# 18. AUTHENTICATE (INS 04), R = 00 01 02 ... 0F -> 128 byte chu ky + 9000 (khong can PIN)
+#     Kiem: chu ky SHA256withRSA tren "EVA1" | EV000001 | R bang khoa o buoc 17 (backend lam viec nay)
+/send 8004000010000102030405060708090A0B0C0D0E0F80
+
+# 19. AUTHENTICATE sai do dai (15 byte) -> 6700
+/send 800400000F000102030405060708090A0B0C0D0E80
+
+# 20. Anh: ghi 4 byte o vi tri 0 -> 9000; doc lai -> FFD8FFE0 + 9000 (tren the luu dang ma AES)
+/send 8022000004FFD8FFE0
+/send 80230000F0
+
+# 21. Anh: vi tri khong boi 240 (0x0064 = 100) -> 6B00
+/send 8022006404FFD8FFE0
+
+# ===== MOC 3 BUOC 1: VI VA PHIEN SAC (the dang HOAT_DONG, da VERIFY PIN 777777 o buoc 14) =====
+# 22. GET_BALANCE -> 00000000 00000000 00 9000 (so du 0, tong chi 0, hang Standard)
+/send 8030000009
+
+# 23. TOPUP 500.000 d (0007A120), ma lenh 1, thoi diem 1765180800 -> 174 byte + 9000
+#     Bien nhan: 01 01 | 4556303030303031 | 00000001 | 0000000000000001 | 00000000 | 0007A120 | 00000000
+#                | 0007A120 | 00000000 | 69368580 | 128 byte 00 (chu ky, buoc 2 moi co)
+/send 80320000100007A120000000000000000169368580AE
+
+# 24. Gui lai dung lenh 23 -> tra lai dung bien nhan cu, so du KHONG tang (chong cong hai lan)
+/send 80320000100007A120000000000000000169368580AE
+
+# 25. GET_STATUS -> byte 13..16 counter = 00000001, byte 17..24 ma lenh = 0000000000000001
+/send 8001000019
+
+# 26. TOPUP 49.600.000 d ma lenh 2 -> 6A84 (vuot so du toi da 50.000.000)
+/send 803200001002F4D600000000000000000269368580AE
+
+# 27. BEGIN_SESSION ma phien 0x1234, tram 1 -> 9000; GET_SESSION -> 01 | ma phien | tram | thoi diem
+/send 804000001000000000000012340000000169368580
+/send 8042000011
+
+# 28. TOPUP khi dang co phien -> 6985
+/send 80320000100007A120000000000000000369368580AE
+
+# 29. END_SESSION 12.500 d / 3.500 Wh -> 174 byte bien nhan loai 02, so du sau 487.500 (00077044)
+/send 80410000140000000000001234000030D400000DAC693687D8AE
+
+# 30. Gui lai END cung ma phien -> dung bien nhan cu, khong tru lan hai
+/send 80410000140000000000001234000030D400000DAC693687D8AE
+
+# 31. GET_LAST_RECEIPT (khong can PIN) -> bien nhan o buoc 29
+/send 80430000AE
+
+# 32. GET_BALANCE -> 00077044 000030D4 00 9000 (so du 487.500, tong chi 12.500)
+/send 8030000009

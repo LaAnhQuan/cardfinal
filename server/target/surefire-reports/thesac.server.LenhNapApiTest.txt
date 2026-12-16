@@ -1,0 +1,4 @@
+-------------------------------------------------------------------------------
+Test set: thesac.server.LenhNapApiTest
+-------------------------------------------------------------------------------
+Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.387 s -- in thesac.server.LenhNapApiTest

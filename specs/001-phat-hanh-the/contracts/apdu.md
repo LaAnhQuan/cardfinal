@@ -41,6 +41,21 @@ Thứ tự ghi: mã thẻ → khóa server → PIN, PUK → salt, K, hộp khóa
 
 Lệnh: `80 03 00 00 80`. Trả modulus 128 byte. Thẻ trắng: `6985`.
 
+## AUTHENTICATE (`04`) — mốc 2
+
+Lệnh: `80 04 00 00 10` + R (16 byte ngẫu nhiên) + `80`. Trả chữ ký 128 byte.
+Thông điệp ký `M = "EVA1" | mã thẻ 8 | R 16` (28 byte), chuẩn `SHA256withRSA` (PKCS#1 v1.5) bằng khóa riêng
+của thẻ; kiểm bằng khóa công khai từ `GET_PUBKEY` (số mũ 65537). **Không cần PIN**, mọi trạng thái đã phát
+hành. Thẻ trắng: `6985`; Lc ≠ 16: `6700`.
+(Thiết kế mốc 2 ghi INS `30`; đổi sang `04` vì `30` là `GET_BALANCE` của mốc 3.)
+
+## Mốc 2: hồ sơ và ảnh lưu dạng mã AES
+
+- Hồ sơ: lưu `IV 16 | AES-CBC(K, hồ sơ 128)`, IV mới mỗi lần ghi; lệnh `20`/`21` không đổi.
+- Ảnh (`22`/`23`): vị trí P1P2 phải là **bội của 240**, sai → `6B00`; mỗi gói ghi tối đa 240 byte, quá →
+  `6700`. Mỗi khối 240 byte là một chuỗi CBC riêng, `IV_i = AES-ECB(K, 14 byte đầu ivAnh | i)`.
+  Đọc trả `min(240, độ dài ảnh − vị trí, Le)` byte rõ.
+
 ## Lỗi chung
 
 | SW | Khi nào |

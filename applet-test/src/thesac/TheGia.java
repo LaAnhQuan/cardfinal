@@ -1,6 +1,7 @@
 package thesac;
 
 import com.licel.jcardsim.base.Simulator;
+import com.licel.jcardsim.base.SimulatorRuntime;
 import com.licel.jcardsim.utils.AIDUtil;
 import javacard.framework.AID;
 import java.util.Arrays;
@@ -9,7 +10,8 @@ import java.util.Arrays;
 public class TheGia {
     public static final String AID_APPLET = "F045564341524401";
 
-    private final Simulator sim = new Simulator();
+    private final SimulatorRuntime runtime = new SimulatorRuntime();
+    private final Simulator sim = new Simulator(runtime);
     private final AID aid = AIDUtil.create(AID_APPLET);
     private byte[] duLieu = new byte[0];
     private int sw;
@@ -21,6 +23,21 @@ public class TheGia {
         System.arraycopy(aidByte, 0, thamSo, 1, aidByte.length);
         sim.installApplet(aid, TheSacApplet.class, thamSo, (short) 0, (byte) thamSo.length);
         chon();
+    }
+
+    /** Doi tuong applet dang chay (chi de test doc truong rieng bang reflection). */
+    public Object applet() { return runtime.lookupApplet(aid).getApplet(); }
+
+    /** Doc truong rieng 'ten' (co the long nhau: "hoSo.maHoSo"). */
+    public static Object truong(Object o, String ten) {
+        try {
+            for (String t : ten.split("\\.")) {
+                java.lang.reflect.Field f = o.getClass().getDeclaredField(t);
+                f.setAccessible(true);
+                o = f.get(o);
+            }
+            return o;
+        } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
     }
 
     /** SELECT applet. */
@@ -51,6 +68,49 @@ public class TheGia {
 
     public byte[] duLieu() { return duLieu; }
     public int sw() { return sw; }
+
+    /** Dat thang truong trangThai cua applet (thu trang thai KHOA khi chua co lenh LOCK). */
+    public void datTrangThai(byte tt) {
+        try {
+            java.lang.reflect.Field f = applet().getClass().getDeclaredField("trangThai");
+            f.setAccessible(true);
+            f.setByte(applet(), tt);
+        } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+    }
+
+    /** So 4 byte big-endian. */
+    public static byte[] so4(long v) {
+        return new byte[] { (byte) (v >> 24), (byte) (v >> 16), (byte) (v >> 8), (byte) v };
+    }
+
+    /** So 8 byte big-endian. */
+    public static byte[] so8(long v) {
+        byte[] r = new byte[8];
+        for (int i = 0; i < 8; i++) r[i] = (byte) (v >> (56 - 8 * i));
+        return r;
+    }
+
+    /** Doc so 4 byte khong dau. */
+    public static long docSo4(byte[] b, int vt) {
+        return ((b[vt] & 0xFFL) << 24) | ((b[vt + 1] & 0xFFL) << 16) | ((b[vt + 2] & 0xFFL) << 8) | (b[vt + 3] & 0xFFL);
+    }
+
+    /** Doc so 8 byte. */
+    public static long docSo8(byte[] b, int vt) {
+        long r = 0;
+        for (int i = 0; i < 8; i++) r = (r << 8) | (b[vt + i] & 0xFFL);
+        return r;
+    }
+
+    /** Noi nhieu mang. */
+    public static byte[] noi(byte[]... ds) {
+        int n = 0;
+        for (byte[] d : ds) n += d.length;
+        byte[] r = new byte[n];
+        int i = 0;
+        for (byte[] d : ds) { System.arraycopy(d, 0, r, i, d.length); i += d.length; }
+        return r;
+    }
 
     public static byte[] hex(String s) {
         s = s.replace(" ", "");

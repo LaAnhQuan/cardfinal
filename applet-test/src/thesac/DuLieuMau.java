@@ -39,5 +39,13 @@ final class DuLieuMau {
         return the;
     }
 
+    /** The HOAT_DONG, da VERIFY PIN moi: san sang cho lenh vi/phien. */
+    static TheGia phatHanhVaDoiPin() {
+        TheGia the = theDaDoiPin();
+        if (the.gui(0x10, PIN_MOI.getBytes(), -1) != 0x9000)
+            throw new IllegalStateException("VERIFY hong: " + Integer.toHexString(the.sw()));
+        return the;
+    }
+
     private DuLieuMau() {}
 }

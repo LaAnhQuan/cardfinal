@@ -1,0 +1,41 @@
+# Hợp đồng API bridge (`backend\`, `http://127.0.0.1:8090/api`) — phần thêm ở bước 1
+
+Như mốc 1: thành công `{ "ok": true, ... }`; lỗi `{ "ok": false, "loi": "câu tiếng Việt", "sw": "6A84",
+"conLai": null }` với mã HTTP 400/409/... do `XuLyLoi`. Bridge điền thời điểm (giây Unix). Mã 8 byte là
+**chuỗi số thập phân**. Bridge không tính tiền, không lưu gì.
+
+Đối tượng `bienNhan` (dùng chung):
+
+```json
+{
+  "hex": "0101455630...",          // 174 byte (348 ký tự hex): 46 biên nhận + 128 chữ ký
+  "loai": 2, "maThe": "EV000001", "counter": 3,
+  "maThamChieu": "8146...", "maTram": 1,
+  "soTien": 12500, "wh": 3500, "soDuSau": 487500, "tongChiSau": 12500, "thoiDiem": 1765180800
+}
+```
+
+| Phương thức, đường dẫn | Lệnh | Vào | Ra (ngoài `ok`) |
+|---|---|---|---|
+| `GET /trang-thai` (đã có) | GET_STATUS | – | thêm `hang`, `coPhien` (bool), `counter`, `maLenhCuoi` (chuỗi) |
+| `GET /vi` | GET_BALANCE | – | `soDu`, `tongChi`, `hang` |
+| `POST /nap` | TOPUP | `{ "soTien": 500000, "maLenh": "12" }` | `bienNhan` |
+| `POST /phien/bat-dau` | BEGIN_SESSION | `{ "maPhien": "8146...", "maTram": 1 }` | – |
+| `POST /phien/ket-thuc` | END_SESSION | `{ "maPhien": "8146...", "soTien": 12500, "wh": 3500 }` | `bienNhan` |
+| `GET /phien` | GET_SESSION | – | `coPhien`, `maPhien`, `maTram`, `thoiDiem` (không phiên: `coPhien=false`, còn lại `null`) |
+| `GET /bien-nhan` | GET_LAST_RECEIPT | – | `bienNhan` hoặc `null` nếu toàn 0 |
+
+Kiểm tra phía bridge trước khi gửi thẻ (HTTP 400): `soTien` 1..50.000.000, `wh` ≥ 0 và < 2³², mã là số
+nguyên dương ≤ 2⁶³−1, `maTram` 1..2³¹−1.
+
+Câu báo lỗi mới trong `LoiThe`:
+
+| SW | Lệnh | Câu |
+|---|---|---|
+| `6A84` | ảnh (mốc 1) | Ảnh quá lớn so với bộ nhớ thẻ (giữ nguyên) |
+| `6A84` | nạp | Số dư sau khi nạp vượt mức tối đa 50.000.000 đ |
+| `6A84` | bắt đầu phiên | Số dư bằng 0, không thể bắt đầu sạc |
+| `6A88` | nạp, kết thúc phiên | Lệnh này đã thực hiện trước đó; xem biên nhận trên server |
+| `6985` | các lệnh ví/phiên | Thẻ không ở trạng thái cho phép, hoặc đang/không có phiên sạc |
+| `6A80` | nạp | Mã lệnh nạp cũ hoặc số tiền bằng 0 |
+| `6A80` | phiên | Mã phiên không khớp |

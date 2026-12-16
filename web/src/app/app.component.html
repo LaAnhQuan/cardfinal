@@ -1,8 +1,14 @@
 <header>
   <span class="logo">⚡ Thẻ sạc xe điện</span>
   <nav>
-    <a routerLink="/quay" routerLinkActive="dang">Quầy</a>
+    @if (auth.co('NHAN_VIEN', 'ADMIN')) { <a routerLink="/quay" routerLinkActive="dang">Quầy</a> }
+    @if (auth.co('TRAM', 'ADMIN')) { <a routerLink="/tram" routerLinkActive="dang">Trạm sạc</a> }
+    @if (auth.co('ADMIN')) { <a routerLink="/admin" routerLinkActive="dang">Admin</a> }
   </nav>
+  @if (auth.nguoi(); as n) {
+    <span class="nguoi">{{ n.hoTen }} ({{ n.vaiTro }})
+      <button type="button" class="phu" data-test="dang-xuat" (click)="auth.dangXuat()">Đăng xuất</button></span>
+  }
 </header>
 <main>
   <router-outlet />

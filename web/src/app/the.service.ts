@@ -12,6 +12,39 @@ export interface TrangThaiThe {
   lanPuk: number;
   maThe: string | null;
   cheDo: string;
+  // Moc 3 buoc 1
+  hang?: number;
+  coPhien?: boolean;
+  counter?: number;
+  maLenhCuoi?: string;
+}
+
+/** Bien nhan the xuat (174 byte = 46 bien nhan + 128 chu ky). Ma 8 byte la chuoi so. */
+export interface BienNhan {
+  hex: string;
+  loai: number; // 1 nap, 2 sac
+  maThe: string;
+  counter: number;
+  maThamChieu: string;
+  maTram: number;
+  soTien: number;
+  wh: number;
+  soDuSau: number;
+  tongChiSau: number;
+  thoiDiem: number;
+}
+
+export interface ViThe {
+  soDu: number;
+  tongChi: number;
+  hang: number;
+}
+
+export interface PhienThe {
+  coPhien: boolean;
+  maPhien: string | null;
+  maTram: number | null;
+  thoiDiem: number | null;
 }
 
 export interface KetQuaPhatHanh {
@@ -26,6 +59,12 @@ export interface HoSoThe {
   bienSo: string;
   loaiXe: string;
   congSac: string;
+}
+
+export interface KetQuaXacThucThe {
+  thatThe: boolean;
+  maThe: string;
+  lyDo?: string;
 }
 
 /** Loi tra ve tu card-bridge: cau bao tieng Viet, SW cua the, so lan thu con lai. */
@@ -50,6 +89,26 @@ export class TheService {
   /** Anh dai dien JPEG dang base64 ("" = chua co anh). */
   async docAnh(): Promise<string> { return (await this.goi<{ anh: string }>('GET', '/anh')).anh; }
   ghiAnh(anh: string) { return this.goi<void>('PUT', '/anh', { anh }); }
+  /** Moc 2: the ky so ngau nhien bang RSA, bridge kiem bang khoa cong khai da luu. Khong can PIN. */
+  xacThucThe() { return this.goi<KetQuaXacThucThe>('POST', '/xac-thuc-the'); }
+  async khoaCongKhai(): Promise<string> {
+    return (await this.goi<{ modulus: string }>('GET', '/khoa-cong-khai')).modulus;
+  }
+  // Moc 3 buoc 1: vi va phien sac
+  vi() { return this.goi<ViThe>('GET', '/vi'); }
+  async nap(soTien: number, maLenh: string): Promise<BienNhan> {
+    return (await this.goi<{ bienNhan: BienNhan }>('POST', '/nap', { soTien, maLenh })).bienNhan;
+  }
+  batDauPhien(maPhien: string, maTram: number) {
+    return this.goi<void>('POST', '/phien/bat-dau', { maPhien, maTram });
+  }
+  async ketThucPhien(maPhien: string, soTien: number, wh: number): Promise<BienNhan> {
+    return (await this.goi<{ bienNhan: BienNhan }>('POST', '/phien/ket-thuc', { maPhien, soTien, wh })).bienNhan;
+  }
+  phien() { return this.goi<PhienThe>('GET', '/phien'); }
+  async bienNhanCuoi(): Promise<BienNhan | null> {
+    return (await this.goi<{ bienNhan: BienNhan | null }>('GET', '/bien-nhan')).bienNhan;
+  }
   rutThe() { return this.goi<void>('POST', '/rut-the'); }
   theMoi() { return this.goi<void>('POST', '/the-moi'); }
 

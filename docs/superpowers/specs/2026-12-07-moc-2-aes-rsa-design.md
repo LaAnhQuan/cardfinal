@@ -55,7 +55,10 @@
 
 ## 5. Thiết kế
 
-### 5.1 Lệnh mới `AUTHENTICATE` (CLA 80, INS **30**)
+### 5.1 Lệnh mới `AUTHENTICATE` (CLA 80, INS **04**)
+
+> Lúc làm (14/12) đổi INS `30` → `04`, vì thiết kế mốc 3 bước 1 dùng `30` cho `GET_BALANCE`.
+> jCardSim chỉ nhận 127 byte cho `ALG_RSA_NOPAD` chế độ mã: applet thử 128 byte, gặp `ILLEGAL_USE` thì bỏ byte `00` đầu EM.
 
 | | |
 |---|---|
