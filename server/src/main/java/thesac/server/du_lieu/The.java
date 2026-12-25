@@ -50,6 +50,10 @@ public class The {
     @Column(name = "tao_luc", nullable = false)
     private LocalDateTime taoLuc;
 
+    /** Ly do admin khoa the (danh sach den); null khi khong bi khoa. */
+    @Column(name = "ly_do_khoa", length = 200)
+    private String lyDoKhoa;
+
     public String getMaThe() { return maThe; }
     public void setMaThe(String v) { maThe = v; }
     public ChuThe getChuThe() { return chuThe; }
@@ -67,5 +71,7 @@ public class The {
     public long getCounterCuoi() { return counterCuoi; }
     public void setCounterCuoi(long v) { counterCuoi = v; }
     public LocalDateTime getTaoLuc() { return taoLuc; }
+    public String getLyDoKhoa() { return lyDoKhoa; }
+    public void setLyDoKhoa(String v) { lyDoKhoa = v; }
     public void setTaoLuc(LocalDateTime v) { taoLuc = v; }
 }

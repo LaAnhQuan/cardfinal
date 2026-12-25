@@ -1,38 +1,50 @@
 package thesac.backend;
 
-import com.licel.jcardsim.base.Simulator;
-import com.licel.jcardsim.utils.AIDUtil;
-import javacard.framework.AID;
-import thesac.TheSacApplet;
+import java.util.List;
+import java.util.Map;
 
-/** The gia lap trong bo nho: cai TheSacApplet vao jCardSim. Mat khi tat bridge. */
+/**
+ * Mot dau doc gia lap. The nam trong KhoTheGia dung chung, nen cac dau doc (cong) cua cung mot bridge
+ * chuyen the qua lai duoc. Moi luc cam toi da mot the.
+ */
 final class TheJCardSim implements KetNoiThe {
-    static final String AID_APPLET = "F045564341524401";
-    private final AID aid = AIDUtil.create(AID_APPLET);
-    private Simulator sim;
+    private final KhoTheGia kho;
+    private final int dauDoc;
 
-    TheJCardSim() { theMoi(); }
+    /** Dau doc rieng le voi kho rieng (dung trong test): tao san mot the trang va cam vao. */
+    TheJCardSim() { this(new KhoTheGia(), 0); theMoi(); }
+
+    TheJCardSim(KhoTheGia kho, int dauDoc) {
+        this.kho = kho;
+        this.dauDoc = dauDoc;
+    }
+
+    /** Tao the trang moi va cam vao dau doc nay (the dang cam truoc do duoc rut ra, van giu). */
+    @Override
+    public void theMoi() { kho.cam(kho.taoThe(), dauDoc); }
 
     @Override
-    public synchronized void theMoi() {
-        sim = new Simulator();
-        byte[] a = Hex.tu(AID_APPLET);
-        byte[] thamSo = new byte[a.length + 3]; // do dai AID | AID | 0 | 0
-        thamSo[0] = (byte) a.length;
-        System.arraycopy(a, 0, thamSo, 1, a.length);
-        sim.installApplet(aid, TheSacApplet.class, thamSo, (short) 0, (byte) thamSo.length);
-        sim.selectApplet(aid);
+    public byte[] truyen(byte[] apdu) { return kho.truyen(dauDoc, apdu); }
+
+    /** Rut ra cam lai cung the: the reset, phai nhap lai PIN. */
+    @Override
+    public void rutThe() {
+        Integer so = kho.theTrong(dauDoc);
+        if (so != null) kho.cam(so, dauDoc);
     }
 
     @Override
-    public synchronized byte[] truyen(byte[] apdu) { return sim.transmitCommand(apdu); }
+    public void camThe(int so) { kho.cam(so, dauDoc); }
 
     @Override
-    public synchronized void rutThe() {
-        sim.reset();
-        sim.selectApplet(aid);
+    public void rutRa() { kho.rut(dauDoc); }
+
+    @Override
+    public List<Map<String, Object>> danhSachThe() { return kho.danhSach(dauDoc); }
+
+    @Override
+    public String moTa() {
+        Integer so = kho.theTrong(dauDoc);
+        return "jCardSim (thẻ giả lập" + (so == null ? ", chưa cắm thẻ" : " số " + so) + ")";
     }
-
-    @Override
-    public String moTa() { return "jCardSim (thẻ giả lập)"; }
 }

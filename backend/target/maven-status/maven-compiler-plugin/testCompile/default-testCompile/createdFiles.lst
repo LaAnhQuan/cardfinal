@@ -1,6 +1,8 @@
 thesac\backend\DichVuTheTest.class
+thesac\backend\TheControllerTest.class
+thesac\backend\XacThucTheTest.class
+thesac\backend\DauDocNhieuTheTest.class
 thesac\backend\AnhTest.class
 thesac\backend\BienNhanTest.class
-thesac\backend\TheControllerTest.class
 thesac\backend\ViBridgeTest.class
-thesac\backend\XacThucTheTest.class
+thesac\backend\KhoiPhucBridgeTest.class

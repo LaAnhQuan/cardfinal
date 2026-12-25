@@ -69,4 +69,32 @@ class XacThucTheTest {
         assertTrue(DichVuThe.kiemChuKy(mod, m, s.sign()));
         assertFalse(DichVuThe.kiemChuKy(mod, DichVuThe.thongDiepXacThuc("EV000008", r), s.sign()));
     }
+
+    // ----- Hop 16/12: server sinh challenge, bridge chi chuyen xuong the -----
+
+    @Test
+    void kyThachThucCuaServerVaKiemDuocBangKhoaCongKhai() {
+        DichVuThe dv = DichVuTheTest.moi();
+        dv.phatHanh("EV000001");
+        byte[] mod = Hex.tu((String) dv.khoaCongKhai().get("modulus")); // server luu khoa nay trong MySQL
+        dv.rutThe(); // khong can PIN
+        String r = "00112233445566778899AABBCCDDEEFF";
+        Map<String, Object> kq = dv.kyThachThuc(r);
+        assertEquals("EV000001", kq.get("maThe"));
+        byte[] chuKy = Hex.tu((String) kq.get("chuKy"));
+        assertEquals(128, chuKy.length);
+        assertTrue(DichVuThe.kiemChuKy(mod, DichVuThe.thongDiepXacThuc("EV000001", Hex.tu(r)), chuKy));
+        // chu ky khong dung cho R khac (chong phat lai)
+        assertFalse(DichVuThe.kiemChuKy(mod, DichVuThe.thongDiepXacThuc("EV000001", new byte[16]), chuKy));
+    }
+
+    @Test
+    void kyThachThucSaiDinhDangHoacTheTrang() {
+        DichVuThe dv = DichVuTheTest.moi();
+        assertEquals(409, DichVuTheTest.loi(() -> dv.kyThachThuc("00112233445566778899AABBCCDDEEFF")).http);
+        dv.phatHanh("EV000001");
+        assertEquals(400, DichVuTheTest.loi(() -> dv.kyThachThuc("abcd")).http);
+        assertEquals(400, DichVuTheTest.loi(() -> dv.kyThachThuc("zz")).http);
+        assertEquals(400, DichVuTheTest.loi(() -> dv.kyThachThuc(null)).http);
+    }
 }

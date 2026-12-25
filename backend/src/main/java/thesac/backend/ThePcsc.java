@@ -11,7 +11,7 @@ import javax.smartcardio.TerminalFactory;
 
 /** The that qua PC/SC: dau doc the, hoac dau doc ao cua simulator JCIDE. */
 final class ThePcsc implements KetNoiThe {
-    private static final byte[] SELECT = Hex.tu("00A4040008" + TheJCardSim.AID_APPLET);
+    private static final byte[] SELECT = Hex.tu("00A4040008" + KhoTheGia.AID_APPLET);
     private Card the;
     private CardChannel kenh;
     private String tenDauDoc;

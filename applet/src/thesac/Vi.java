@@ -20,7 +20,10 @@ public class Vi implements Ma
 	private byte[] tgBatDau;    // 4
 	private byte[] maPhienCuoi; // 8
 	private byte[] bienNhan;    // 46
-	private byte[] chuKy;       // 128, buoc 1 luon 0
+	private byte[] chuKy;       // 128: SHA256withRSA cua the tren 46 byte bien nhan
+	private MatMa matMa;
+	// Vung tam trong bo dem APDU de ky: [128..256) (du lieu lenh nam o [5..25), khong de len)
+	private static final short VT_KY = 128;
 
 	// RAM tam 64 byte: [0..46) bien nhan moi, [46..50) so du moi, [50..54) tong chi moi, [54] hang moi
 	private byte[] tam;
@@ -47,8 +50,9 @@ public class Vi implements Ma
 	static final byte[] NGUONG_SILVER = { (byte) 0x00, (byte) 0x1E, (byte) 0x84, (byte) 0x80 }; // 2.000.000
 	static final byte[] NGUONG_GOLD   = { (byte) 0x00, (byte) 0x4C, (byte) 0x4B, (byte) 0x40 }; // 5.000.000
 
-	Vi()
+	Vi(MatMa matMa)
 	{
+		this.matMa = matMa;
 		soDu = new byte[DAI_SO];
 		tongChi = new byte[DAI_SO];
 		counter = new byte[DAI_SO];
@@ -106,7 +110,7 @@ public class Vi implements Ma
 
 	// TOPUP. Applet da kiem: trang thai, khong phien, PIN, Lc = 16.
 	// Du lieu tai buf[d]: so tien 4 | ma lenh 8 | thoi diem 4. Tra so byte ra (174).
-	// TAM: buoc 2 them chu ky server (Lc = 144) va kiem chu ky sau buoc kiem do dai.
+	// Bien nhan duoc THE KY bang khoa rieng sinh tren the (server doi soat bang khoa cong khai da dang ky).
 	short nap(byte[] buf, short d, byte[] maThe)
 	{
 		short vtTien = d;
@@ -132,15 +136,24 @@ public class Vi implements Ma
 
 		dungBienNhan((byte) 1, maThe, buf, vtMa, null, buf, vtTien, null, (short) 0, tongChi, buf, vtTg);
 		Util.arrayCopyNonAtomic(tongChi, (short) 0, tam, T_TONG_CHI, DAI_SO);
+		kyBienNhan(buf);
 
 		JCSystem.beginTransaction();
 		Util.arrayCopy(tam, T_SO_DU, soDu, (short) 0, DAI_SO);
 		Util.arrayCopy(tam, BN_COUNTER, counter, (short) 0, DAI_SO);
 		Util.arrayCopy(buf, vtMa, maLenhCuoi, (short) 0, DAI_MA);
 		Util.arrayCopy(tam, (short) 0, bienNhan, (short) 0, DAI_BIEN_NHAN);
+		Util.arrayCopy(buf, VT_KY, chuKy, (short) 0, DAI_CHU_KY);
 		JCSystem.commitTransaction();
 
 		return layBienNhan(buf);
+	}
+
+	// Ky 46 byte bien nhan tam[0..46) -> chu ky 128 byte o buf[128..256). Ghi vao chuKy CUNG giao dich voi
+	// bien nhan, nen bien nhan va chu ky tren the luon khop nhau (mat dien giua chung: giu ca hai ban cu).
+	private void kyBienNhan(byte[] buf)
+	{
+		matMa.ky(tam, (short) 0, DAI_BIEN_NHAN, buf, VT_KY, buf, VT_KY);
 	}
 
 	// BEGIN_SESSION. Applet da kiem: trang thai, khong phien, PIN, Lc = 16.
@@ -200,6 +213,7 @@ public class Vi implements Ma
 		tam[T_HANG] = h;
 
 		dungBienNhan((byte) 2, maThe, buf, d, maTram, tam, BN_SO_TIEN, buf, vtWh, tam, buf, vtTg);
+		kyBienNhan(buf);
 
 		JCSystem.beginTransaction();
 		Util.arrayCopy(tam, T_SO_DU, soDu, (short) 0, DAI_SO);
@@ -209,6 +223,7 @@ public class Vi implements Ma
 		coPhien = 0;
 		Util.arrayCopy(buf, d, maPhienCuoi, (short) 0, DAI_MA);
 		Util.arrayCopy(tam, (short) 0, bienNhan, (short) 0, DAI_BIEN_NHAN);
+		Util.arrayCopy(buf, VT_KY, chuKy, (short) 0, DAI_CHU_KY);
 		JCSystem.commitTransaction();
 
 		return layBienNhan(buf);

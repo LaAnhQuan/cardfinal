@@ -16,7 +16,10 @@ public class DichVuNap {
     private final DichVuThe dvThe;
     private final LenhNapRepository lenhRepo;
 
-    public DichVuNap(DichVuThe dvThe, LenhNapRepository lenhRepo) {
+    private final DichVuNhatKy nhatKy;
+
+    public DichVuNap(DichVuThe dvThe, LenhNapRepository lenhRepo, DichVuNhatKy nhatKy) {
+        this.nhatKy = nhatKy;
         this.dvThe = dvThe;
         this.lenhRepo = lenhRepo;
     }
@@ -25,6 +28,7 @@ public class DichVuNap {
     @Transactional
     public long taoLenh(String maThe, Long soTien, String hinhThuc) {
         The t = dvThe.layTheDeSua(maThe);
+        DichVuThe.kiemHoatDong(t);
         if (soTien == null) throw LoiNghiepVu.saiDuLieu("Thiếu soTien");
         if (soTien <= 0) throw LoiNghiepVu.saiDuLieu("Số tiền nạp phải lớn hơn 0");
         HinhThucNap ht = docHinhThuc(hinhThuc);
@@ -40,7 +44,9 @@ public class DichVuNap {
         l.setHinhThuc(ht);
         l.setTrangThai(TrangThaiLenh.TAO);
         l.setTaoLuc(LocalDateTime.now());
-        return lenhRepo.save(l).getMaLenh();
+        long ma = lenhRepo.save(l).getMaLenh();
+        nhatKy.ghi(DichVuNhatKy.TAO_LENH_NAP, maThe, "Lệnh nạp #" + ma + ": " + soTien + " đ, " + ht.name());
+        return ma;
     }
 
     /** Huy lenh dang TAO (khach doi y truoc khi cam the). */
@@ -50,6 +56,7 @@ public class DichVuNap {
         if (l.getTrangThai() != TrangThaiLenh.TAO)
             throw LoiNghiepVu.xungDot("Lệnh nạp " + maLenh + " đang ở trạng thái " + l.getTrangThai() + ", không hủy được");
         l.setTrangThai(TrangThaiLenh.HUY);
+        nhatKy.ghi(DichVuNhatKy.HUY_LENH_NAP, l.getMaThe(), "Hủy lệnh nạp #" + maLenh);
     }
 
     private static HinhThucNap docHinhThuc(String s) {

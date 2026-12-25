@@ -39,3 +39,23 @@ Câu báo lỗi mới trong `LoiThe`:
 | `6985` | các lệnh ví/phiên | Thẻ không ở trạng thái cho phép, hoặc đang/không có phiên sạc |
 | `6A80` | nạp | Mã lệnh nạp cũ hoặc số tiền bằng 0 |
 | `6A80` | phiên | Mã phiên không khớp |
+
+## Ký challenge của server (sau họp 16/12)
+
+| API | Vào | Ra | Lỗi |
+|---|---|---|---|
+| `POST /api/ky-thach-thuc` | `{ "thachThuc": "32 ký tự hex" }` | `maThe`, `chuKy` (hex 128 byte) | 400 không phải 16 byte hex; 409 thẻ trắng |
+
+- Bridge chỉ chuyển R xuống thẻ (lệnh `AUTHENTICATE 04`) và trả chữ ký lên. Bridge **không tự kiểm**: server kiểm.
+- Không cần PIN.
+- `POST /api/xac-thuc-the` cũ vẫn còn: bridge tự sinh R và tự kiểm bằng khóa giữ trong RAM. Cách này chỉ dùng khi không có server.
+
+## Phát hành bằng khóa server thật, khôi phục khi quên PIN (đợt 2)
+
+| API | Vào | Ra | Lỗi |
+|---|---|---|---|
+| `POST /api/phat-hanh` | `{ "maThe", "khoaServer": "hex 128" }` | thêm trường `coKhoiPhuc` (true khi có `khoaServer`) | 400 khóa server không phải modulus RSA-1024 |
+| `POST /api/khoi-phuc/du-lieu` | – | `maThe`, `duLieuThe` (hex 144: nonce \| bản dự phòng) | 409 thẻ trắng |
+| `POST /api/khoi-phuc/nap` | `{ "khoaMoi", "chuKy" }` (mỗi trường hex 128) | – | 400 sai định dạng; 409 chữ ký server sai (`6982`), hoặc thẻ chưa sẵn sàng (`6985`): lấy lại dữ liệu rồi làm lại |
+
+Thiếu `khoaServer` thì bridge dùng khóa tạm. Thẻ phát hành theo cách đó **không khôi phục được**. Web luôn gửi khóa server thật.

@@ -1,3 +1,5 @@
+<app-dau-doc (doiThe)="daDoiThe()" />
+
 <section class="the">
   <div class="the-dong">
     <div>
@@ -11,9 +13,12 @@
     @if (t.trangThai > 0) {
       <div class="so-lan">
         <span>PIN còn <b>{{ t.lanPin }}</b>/5 lần</span>
-        <span>PUK còn <b>{{ t.lanPuk }}</b>/10 lần</span>
+        @if (t.lanPin === 0) { <span class="loi-chu">PIN đã bị khóa: chờ admin khôi phục</span> }
         <span>{{ daXacThuc() ? '🔓 Đã nhập PIN' : '🔒 Chưa nhập PIN' }}</span>
       </div>
+    }
+    @if (kqXacThucThe(); as x) {
+      <div data-test="kq-xac-thuc-the" [class.ok-chu]="x.that" [class.loi-chu]="!x.that">{{ x.noiDung }}</div>
     }
     <div class="che-do">Kết nối: {{ t.cheDo }}</div>
   }
@@ -40,11 +45,10 @@
 @if (phatHanhXong(); as kq) {
   <section class="phieu">
     <h2>Phiếu cấp thẻ {{ kq.maThe }}</h2>
-    <p>Chỉ hiện <b>một lần</b>. In hoặc chép cho khách rồi bấm "Đã giao cho khách".</p>
     <div class="phieu-so">
-      <div><span class="nhan">PIN tạm</span><span class="so">{{ kq.pinTam }}</span></div>
-      <div><span class="nhan">PUK (giữ kín, dùng khi quên PIN)</span><span class="so">{{ kq.puk }}</span></div>
+      <div><span class="nhan">PIN mặc định</span><span class="so">{{ kq.pinMacDinh }}</span></div>
     </div>
+    <p>Lần đầu dùng thẻ (tại quầy hoặc trạm sạc) khách <b>bắt buộc đổi PIN</b>. Quên PIN: ra quầy, admin khôi phục.</p>
     <button type="button" (click)="phatHanhXong.set(null)">Đã giao cho khách</button>
   </section>
 }
@@ -58,12 +62,8 @@
       </label>
       <button type="submit" data-test="phat-hanh" [disabled]="dangChay()">Phát hành</button>
     </form>
-    <p class="goi-y">Thẻ tự sinh PIN tạm 6 số và PUK 12 số. Khách phải đổi PIN tạm trước khi dùng.</p>
+    <p class="goi-y">Thẻ tự đặt PIN mặc định 111111 (không có PUK). Khách phải đổi PIN trước khi dùng.</p>
   </section>
-}
-
-@if (tt() === 4) {
-  <section><p>Thẻ đã khóa vĩnh viễn. Cấp thẻ mới cho khách.</p></section>
 }
 
 @if (tt() >= 1 && tt() <= 3) {
@@ -76,7 +76,7 @@
         </label>
         <button type="submit" data-test="xac-thuc" [disabled]="dangChay()">Kiểm tra</button>
       </form>
-      <p class="goi-y">Sai 5 lần thì thẻ khóa PIN; chỉ PUK mở được.</p>
+      <p class="goi-y">Sai 5 lần thì PIN bị khóa; chủ thẻ ra quầy để admin khôi phục.</p>
     </section>
 
     @if (tt() <= 2) {
@@ -97,25 +97,11 @@
         </form>
       </section>
     }
-
-    <section>
-      <h2>4. Quên PIN: mở khóa bằng PUK</h2>
-      <form (ngSubmit)="moKhoa()">
-        <label>PUK (12 số)
-          <input name="puk" type="password" inputmode="numeric" maxlength="12" [(ngModel)]="puk" autocomplete="off">
-        </label>
-        <label>PIN mới
-          <input name="pinMoiPuk" type="password" inputmode="numeric" maxlength="6" [(ngModel)]="pinMoiPuk" autocomplete="off">
-        </label>
-        <button type="submit" [disabled]="dangChay()">Mở khóa</button>
-      </form>
-      <p class="goi-y">Sai PUK 10 lần thì thẻ khóa vĩnh viễn.</p>
-    </section>
   </div>
 
   @if (tt() <= 2) {
     <section>
-      <h2>5. Hồ sơ trên thẻ</h2>
+      <h2>4. Hồ sơ trên thẻ</h2>
       @if (!daXacThuc()) { <p class="goi-y">Cần kiểm tra PIN trước.</p> }
       <div class="anh-dong">
         <div class="anh-khung">
@@ -155,7 +141,7 @@
 
 @if (tt() === 2) {
   <section data-test="nap-tien">
-    <h2>6. Nạp tiền</h2>
+    <h2>5. Nạp tiền</h2>
     <div class="vi-dong">
       @if (vi(); as v) {
         <span>Số dư trên thẻ: <b>{{ tien(v.soDu) }}</b></span>
@@ -200,5 +186,54 @@
       </div>
     }
     <p class="goi-y">Khách sạc xe tại <a routerLink="/tram">trang Trạm sạc</a>.</p>
+  </section>
+}
+
+@if (tt() >= 1 && trangThai()?.maThe) {
+  <section data-test="khoi-phuc">
+    <h2>Quên PIN: admin khôi phục</h2>
+    <p class="goi-y">Khách quên PIN hoặc nhập sai 5 lần. Nhân viên kiểm giấy tờ rồi tạo yêu cầu; một <b>admin khác</b> duyệt;
+      sau đó cắm thẻ và bấm "Khôi phục". Server mở bản dự phòng master key nằm trên thẻ, thẻ đặt lại PIN 111111 —
+      dữ liệu và số dư giữ nguyên, server không bao giờ biết PIN.</p>
+    <form (ngSubmit)="taoKhoiPhuc()" class="hang">
+      <label>Lý do <input name="lyDoKhoiPhuc" [(ngModel)]="lyDoKhoiPhuc" maxlength="200"
+        placeholder="Quên PIN, đã kiểm CCCD"></label>
+      <button type="submit" data-test="tao-khoi-phuc" [disabled]="dangChay()">Tạo yêu cầu</button>
+      <button type="button" class="phu" data-test="tai-khoi-phuc" (click)="taiKhoiPhuc()" [disabled]="dangChay()">Xem yêu cầu</button>
+    </form>
+    @if (dsKhoiPhuc(); as ds) {
+      <table>
+        <thead><tr><th>#</th><th>Lý do</th><th>Người tạo</th><th>Trạng thái</th><th></th></tr></thead>
+        <tbody>
+          @for (y of ds; track y.id) {
+            <tr><td>{{ y.id }}</td><td>{{ y.lyDo }}</td><td>{{ y.nguoiTao }}</td>
+              <td>{{ tenKhoiPhuc[y.trangThai] }}@if (y.nguoiDuyet) { ({{ y.nguoiDuyet }}) }
+                @if (y.ghiChuDuyet) { — {{ y.ghiChuDuyet }} }</td>
+              <td>@if (y.trangThai === 'DA_DUYET') {
+                <button type="button" data-test="khoi-phuc-the" (click)="khoiPhucThe(y)" [disabled]="dangChay()">Khôi phục thẻ</button>
+              }</td></tr>
+          } @empty { <tr><td colspan="5">Chưa có yêu cầu.</td></tr> }
+        </tbody>
+      </table>
+    }
+  </section>
+}
+
+@if (tt() === 2 && trangThai()?.maThe) {
+  <section data-test="tai-khoan-chu-the">
+    <h2>6. Tài khoản web cho chủ thẻ</h2>
+    <form (ngSubmit)="taoTaiKhoanChuThe()" class="nap">
+      <label>Tên đăng nhập
+        <input name="tkTen" [(ngModel)]="tkTen" [placeholder]="hoSo.soDienThoai || 'vd 0912345678'" autocomplete="off">
+      </label>
+      <label>Mật khẩu (chủ thẻ tự gõ, ≥ 8 ký tự)
+        <input name="tkMatKhau" type="password" [(ngModel)]="tkMatKhau" autocomplete="new-password">
+      </label>
+      <button type="submit" data-test="tao-tai-khoan" [disabled]="dangChay()">Tạo tài khoản</button>
+    </form>
+    <p class="goi-y">Chủ thẻ đăng nhập web (vai trò CHU_THE) để xem số dư, lịch sử sạc/nạp và báo mất thẻ.
+      Mật khẩu này không phải PIN. Để trống tên đăng nhập thì dùng số điện thoại trong hồ sơ.</p>
+    <button type="button" class="phu" data-test="mo-khoa-the" (click)="moKhoaThe()" [disabled]="dangChay()">
+      Mở lại thẻ đã báo mất</button>
   </section>
 }

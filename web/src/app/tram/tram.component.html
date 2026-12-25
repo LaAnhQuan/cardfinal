@@ -1,3 +1,5 @@
+<app-dau-doc [coTram]="true" (doiThe)="daDoiThe()" />
+
 <section class="dau">
   <div>
     <div class="nhan">Trạm {{ maTram }}</div>
@@ -8,7 +10,7 @@
   </div>
   <ol class="buoc">
     <li [class.dang]="buoc() === 'cam'">Cắm thẻ</li>
-    <li [class.dang]="buoc() === 'pin'">PIN</li>
+    <li [class.dang]="buoc() === 'pin' || buoc() === 'doi-pin'">PIN</li>
     <li [class.dang]="buoc() === 'san-sang'">Bắt đầu</li>
     <li [class.dang]="buoc() === 'dang-sac'">Đang sạc</li>
     <li [class.dang]="buoc() === 'xong'">Biên nhận</li>
@@ -24,18 +26,40 @@
     <section>
       <h2>1. Cắm thẻ vào đầu đọc</h2>
       <button type="button" data-test="cam-the" (click)="camThe()" [disabled]="dangChay()">Đọc thẻ</button>
-      <p class="goi-y">Trạm đọc trạng thái thẻ, phiên dở (nếu có) và gửi biên nhận gần nhất lên server.</p>
+      <p class="goi-y">Trạm <b>xác thực thẻ</b> trước (server gửi số ngẫu nhiên, thẻ ký bằng khóa riêng, server kiểm bằng
+        khóa công khai lưu trong CSDL — thẻ giả bị chặn tại đây), rồi đọc phiên dở (nếu có) và gửi biên nhận gần nhất.</p>
+    </section>
+  }
+  @case ('doi-pin') {
+    <section data-test="doi-pin-lan-dau">
+      <h2>2. Đổi PIN lần đầu — thẻ {{ trangThai()?.maThe }}</h2>
+      @if (theThat()) { <p class="ok-chu" data-test="the-that">✅ Thẻ thật (đã xác thực với server)</p> }
+      <p>Thẻ mới đang dùng PIN mặc định <b>111111</b>. Vì an toàn, bạn phải đặt PIN của riêng mình trước khi sạc.</p>
+      <form (ngSubmit)="doiPinLanDau()">
+        <label>PIN hiện tại (mặc định)
+          <input name="pinCu" type="password" inputmode="numeric" maxlength="6" [(ngModel)]="pinCu" autocomplete="off">
+        </label>
+        <label>PIN mới (6 số, khác 111111)
+          <input name="pinMoi" type="password" inputmode="numeric" maxlength="6" [(ngModel)]="pinMoi" autocomplete="off">
+        </label>
+        <label>Nhập lại PIN mới
+          <input name="pinMoi2" type="password" inputmode="numeric" maxlength="6" [(ngModel)]="pinMoi2" autocomplete="off">
+        </label>
+        <button type="submit" data-test="doi-pin-lan-dau-nut" [disabled]="dangChay()">Đổi PIN</button>
+      </form>
     </section>
   }
   @case ('pin') {
     <section>
       <h2>2. Nhập PIN — thẻ {{ trangThai()?.maThe }}</h2>
+      @if (theThat()) { <p class="ok-chu" data-test="the-that">✅ Thẻ thật (đã xác thực với server)</p> }
       <form (ngSubmit)="nhapPin()" class="hang">
         <label>PIN
           <input name="pin" type="password" inputmode="numeric" maxlength="6" [(ngModel)]="pin" autocomplete="off">
         </label>
         <button type="submit" data-test="nhap-pin" [disabled]="dangChay()">Xác nhận</button>
       </form>
+      <p class="goi-y">Sai 5 lần thì PIN bị khóa; mang thẻ ra quầy để admin khôi phục.</p>
     </section>
   }
   @case ('san-sang') {
@@ -49,6 +73,26 @@
         <div><span class="nhan">Hạng</span><b>{{ tenHang[hang()] }}</b> (giảm {{ phanTramGiam() }}%)</div>
         <div><span class="nhan">Giá</span>{{ tien(giaKwh()) }}/kWh</div>
       </div>
+    </section>
+    <section class="doi-pin">
+      @if (!moDoiPin()) {
+        <button type="button" class="phu" data-test="mo-doi-pin" (click)="moDoiPin.set(true)" [disabled]="dangChay()">Đổi PIN</button>
+      } @else {
+        <h2>Đổi PIN</h2>
+        <form (ngSubmit)="doiPin()">
+          <label>PIN hiện tại
+            <input name="pinCu2" type="password" inputmode="numeric" maxlength="6" [(ngModel)]="pinCu" autocomplete="off">
+          </label>
+          <label>PIN mới
+            <input name="pinMoi3" type="password" inputmode="numeric" maxlength="6" [(ngModel)]="pinMoi" autocomplete="off">
+          </label>
+          <label>Nhập lại PIN mới
+            <input name="pinMoi4" type="password" inputmode="numeric" maxlength="6" [(ngModel)]="pinMoi2" autocomplete="off">
+          </label>
+          <button type="submit" data-test="doi-pin-nut" [disabled]="dangChay()">Đổi PIN</button>
+          <button type="button" class="phu" (click)="moDoiPin.set(false)">Thôi</button>
+        </form>
+      }
     </section>
     @if (phienDo(); as ma) {
       <section class="canh-bao">

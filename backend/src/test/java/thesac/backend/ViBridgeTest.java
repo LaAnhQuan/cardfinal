@@ -11,7 +11,7 @@ class ViBridgeTest {
     /** Phat hanh, doi PIN tam -> 654321, VERIFY lai: san sang nap/sac. */
     static DichVuThe sanSang() {
         DichVuThe dv = DichVuTheTest.moi();
-        String pin = (String) dv.phatHanh("EV000001").get("pinTam");
+        String pin = (String) dv.phatHanh("EV000001").get("pinMacDinh");
         dv.xacThucPin(pin);
         dv.doiPin(pin, "654321");
         dv.xacThucPin("654321");

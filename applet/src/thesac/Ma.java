@@ -13,11 +13,14 @@ public interface Ma
 	byte INS_AUTHENTICATE = (byte) 0x04; // moc 2: the ky so ngau nhien (TK moc 2 ghi 30, doi vi 30 la GET_BALANCE)
 	byte INS_VERIFY_PIN    = (byte) 0x10;
 	byte INS_CHANGE_PIN    = (byte) 0x11;
-	byte INS_UNBLOCK_PIN   = (byte) 0x12;
+	// 0x12 (UNBLOCK_PIN bang PUK) da bo: the chi co PIN. Quen PIN -> admin khoi phuc (dot 2).
 	byte INS_READ_PROFILE  = (byte) 0x20;
 	byte INS_WRITE_PROFILE = (byte) 0x21;
 	byte INS_WRITE_PHOTO   = (byte) 0x22; // P1P2 = vi tri
 	byte INS_READ_PHOTO    = (byte) 0x23; // P1P2 = vi tri
+	// Sau hop 16/12, dot 2: admin khoi phuc khi quen PIN (lay lai master key K tu ban du phong)
+	byte INS_GET_RECOVERY  = (byte) 0x50; // -> nonce 16 | ban du phong 128 (K ma bang khoa server)
+	byte INS_RESTORE_KEY   = (byte) 0x51; // P1=01: K ma bang khoa the 128; P1=02: chu ky server 128
 	// Moc 3 buoc 1: vi va phien sac (specs/002-vi-phien-sac/contracts/apdu.md)
 	byte INS_GET_BALANCE      = (byte) 0x30;
 	byte INS_TOPUP            = (byte) 0x32;
@@ -31,14 +34,14 @@ public interface Ma
 	byte CHO_DOI_PIN    = (byte) 0x01;
 	byte HOAT_DONG      = (byte) 0x02;
 	byte KHOA           = (byte) 0x03;
-	byte KHOA_HAN       = (byte) 0x04;
 
 	// Do dai (byte)
 	short DAI_MA_THE   = 8;
+	short DAI_NONCE    = 16;  // so ngau nhien cua lan khoi phuc
+	short DAI_KHOI_PHUC = 144; // tra ve cua GET_RECOVERY: nonce 16 | ban du phong 128
 	short DAI_KHOA_RSA = 128;
 	short DAI_PIN      = 6;
-	short DAI_PUK      = 12;
-	short DAI_ISSUE    = 154; // ma the 8 | khoa server 128 | PIN 6 | PUK 12
+	short DAI_ISSUE    = 136; // ma the 8 | khoa server 128 (PIN mac dinh do the tu dat)
 	short DAI_STATUS   = 25;
 	short DAI_HO_SO    = 128; // ho ten 64 | SDT 16 | bien so 16 | loai xe 16 | cong sac 16
 	short DAI_ANH      = 8192; // anh dai dien JPEG toi da
@@ -57,8 +60,6 @@ public interface Ma
 	// Vi tri trong du lieu ISSUE
 	short VT_MA_THE    = 0;
 	short VT_KHOA_SV   = 8;
-	short VT_PIN       = 136;
-	short VT_PUK       = 142;
 
 	// Ma loi rieng (cac ma khac lay tu ISO7816)
 	short SW_SAI_TRANG_THAI = (short) 0x6985;

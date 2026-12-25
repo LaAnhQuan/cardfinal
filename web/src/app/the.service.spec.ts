@@ -31,7 +31,7 @@ describe('TheService', () => {
     const p = the.trangThai();
     const req = http.expectOne(BRIDGE + '/trang-thai');
     expect(req.request.method).toBe('GET');
-    req.flush({ ok: true, trangThai: 2, tenTrangThai: 'HOAT_DONG', lanPin: 5, lanPuk: 10, maThe: 'EV000001', cheDo: 'sim' });
+    req.flush({ ok: true, trangThai: 2, tenTrangThai: 'HOAT_DONG', lanPin: 5, maThe: 'EV000001', cheDo: 'sim' });
     expect((await p).maThe).toBe('EV000001');
   });
 

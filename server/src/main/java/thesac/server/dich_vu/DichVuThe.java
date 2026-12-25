@@ -18,6 +18,8 @@ import thesac.server.du_lieu.The;
 import thesac.server.du_lieu.TheRepository;
 import thesac.server.du_lieu.TrangThaiPhien;
 import thesac.server.du_lieu.TrangThaiThe;
+import thesac.server.du_lieu.VaiTro;
+import thesac.server.bao_mat.NguoiGoiHienTai;
 
 /** Dang ky the vua phat hanh va doc so du / hang / counter theo server. */
 @Service
@@ -36,8 +38,11 @@ public class DichVuThe {
     private final TheRepository theRepo;
     private final ChuTheRepository chuTheRepo;
     private final PhienSacRepository phienRepo;
+    private final DichVuNhatKy nhatKy;
 
-    public DichVuThe(TheRepository theRepo, ChuTheRepository chuTheRepo, PhienSacRepository phienRepo) {
+    public DichVuThe(TheRepository theRepo, ChuTheRepository chuTheRepo, PhienSacRepository phienRepo,
+                     DichVuNhatKy nhatKy) {
+        this.nhatKy = nhatKy;
         this.theRepo = theRepo;
         this.chuTheRepo = chuTheRepo;
         this.phienRepo = phienRepo;
@@ -69,6 +74,7 @@ public class DichVuThe {
         t.setTrangThai(TrangThaiThe.HOAT_DONG);
         t.setTaoLuc(LocalDateTime.now());
         theRepo.save(t);
+        nhatKy.ghi(DichVuNhatKy.PHAT_HANH, maThe, "Đăng ký thẻ lên server, chủ thẻ " + c.getHoTen());
         return maThe;
     }
 
@@ -84,6 +90,7 @@ public class DichVuThe {
         m.put("hang", t.getHang());
         m.put("counterCuoi", t.getCounterCuoi());
         m.put("phienDangMo", mo.isEmpty() ? null : String.valueOf(mo.get(0).getMaPhien()));
+        m.put("trangThai", t.getTrangThai().name());
         return m;
     }
 
@@ -97,6 +104,65 @@ public class DichVuThe {
     public The layTheDeSua(String maThe) {
         return theRepo.timDeSua(maThe == null ? "" : maThe)
             .orElseThrow(() -> LoiNghiepVu.khongCo("Không có thẻ " + maThe + " trên server"));
+    }
+
+    /** The bao mat hoac bi admin khoa (danh sach den) thi khong nap, khong mo phien moi (409). */
+    public static void kiemHoatDong(The t) {
+        if (t.getTrangThai() == TrangThaiThe.BAO_MAT)
+            throw LoiNghiepVu.xungDot("Thẻ " + t.getMaThe() + " đã bị chủ thẻ báo mất, mời ra quầy để mở lại");
+        if (t.getTrangThai() == TrangThaiThe.KHOA)
+            throw LoiNghiepVu.xungDot("Thẻ " + t.getMaThe() + " nằm trong danh sách đen: " + t.getLyDoKhoa());
+    }
+
+    /** Chu the bao mat the (the phai cua chinh ho, khong thi 404 nhu khong co). */
+    @Transactional
+    public void baoMat(String maThe, long chuTheId) {
+        The t = layTheDeSua(maThe);
+        if (!t.getChuThe().getId().equals(chuTheId)) throw LoiNghiepVu.khongCo("Không có thẻ " + maThe + " của bạn");
+        if (t.getTrangThai() == TrangThaiThe.KHOA) throw LoiNghiepVu.xungDot("Thẻ đang bị admin khóa");
+        t.setTrangThai(TrangThaiThe.BAO_MAT);
+        nhatKy.ghi(DichVuNhatKy.KHOA_THE, maThe, "Chủ thẻ báo mất thẻ");
+    }
+
+    /**
+     * Mo lai the. BAO_MAT: quay mo (sau khi kiem giay to). KHOA (danh sach den): chi ADMIN mo.
+     */
+    @Transactional
+    public void moKhoa(String maThe) {
+        The t = layTheDeSua(maThe);
+        if (t.getTrangThai() == TrangThaiThe.HOAT_DONG) throw LoiNghiepVu.xungDot("Thẻ " + maThe + " đang hoạt động");
+        if (t.getTrangThai() == TrangThaiThe.KHOA && NguoiGoiHienTai.vaiTro() != VaiTro.ADMIN)
+            throw new LoiNghiepVu(403, "Thẻ nằm trong danh sách đen: chỉ admin mở được");
+        String truoc = t.getTrangThai() == TrangThaiThe.KHOA ? "danh sách đen (" + t.getLyDoKhoa() + ")" : "báo mất";
+        t.setTrangThai(TrangThaiThe.HOAT_DONG);
+        t.setLyDoKhoa(null);
+        nhatKy.ghi(DichVuNhatKy.MO_THE, maThe, "Mở lại thẻ, trước đó: " + truoc);
+    }
+
+    /** Admin dua the vao danh sach den (KHOA) kem ly do: khong nap, khong sac, tram chan khi cam the. */
+    @Transactional
+    public void khoa(String maThe, String lyDo) {
+        String ld = lyDo == null ? "" : lyDo.trim();
+        if (ld.isEmpty() || ld.length() > 200) throw LoiNghiepVu.saiDuLieu("Lý do khóa phải có, tối đa 200 ký tự");
+        The t = layTheDeSua(maThe);
+        if (t.getTrangThai() == TrangThaiThe.KHOA) throw LoiNghiepVu.xungDot("Thẻ " + maThe + " đã trong danh sách đen");
+        t.setTrangThai(TrangThaiThe.KHOA);
+        t.setLyDoKhoa(ld);
+        nhatKy.ghi(DichVuNhatKy.KHOA_THE, maThe, "Đưa vào danh sách đen: " + ld);
+    }
+
+    /** Danh sach den: the KHOA va the BAO_MAT. */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> danhSachDen() {
+        return theRepo.findAll().stream().filter(t -> t.getTrangThai() != TrangThaiThe.HOAT_DONG).map(t -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("maThe", t.getMaThe());
+            m.put("hoTen", t.getChuThe().getHoTen());
+            m.put("trangThai", t.getTrangThai().name());
+            m.put("lyDo", t.getTrangThai() == TrangThaiThe.KHOA ? t.getLyDoKhoa() : "Chủ thẻ báo mất");
+            m.put("soDu", t.getSoDu());
+            return m;
+        }).toList();
     }
 
     /** Hang theo tong chi sac: >= 5.000.000 → 2 (Gold), >= 2.000.000 → 1 (Silver), con lai 0. */

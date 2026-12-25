@@ -100,7 +100,8 @@ class ViTest {
         byte[] mong = noi(new byte[] { 1, 1 }, DuLieuMau.MA_THE.getBytes(), so4(1), so8(1), so4(0),
             so4(500_000), so4(0), so4(500_000), so4(0), so4(ViMau.TG));
         assertEquals(hex(mong), hex(java.util.Arrays.copyOf(r, 46)));
-        for (int i = 46; i < 174; i++) assertEquals(0, r[i], "chu ky byte " + i);
+        assertTrue(kiemChuKyThe(the, java.util.Arrays.copyOf(r, 46), java.util.Arrays.copyOfRange(r, 46, 174)),
+            "bien nhan ky bang khoa rieng cua the");
 
         assertEquals(500_000, ViMau.soDu(the));
         byte[] st = ViMau.trangThai(the);
@@ -135,5 +136,38 @@ class ViTest {
         TheGia the = ViMau.theCoTien(500_000);
         assertEquals(0x9000, ViMau.batDau(the, 77, 1));
         assertEquals(0x6985, ViMau.nap(the, 1000, 2));
+    }
+
+    /** SHA256withRSA, kiem bang khoa cong khai cua the (GET_PUBKEY) - giong server doi soat. */
+    static boolean kiemChuKyThe(TheGia the, byte[] bienNhan, byte[] chuKy) {
+        try {
+            the.gui(0x03, null, 0x80);
+            java.security.PublicKey k = java.security.KeyFactory.getInstance("RSA").generatePublic(
+                new java.security.spec.RSAPublicKeySpec(new java.math.BigInteger(1, the.duLieu()),
+                    java.math.BigInteger.valueOf(65537)));
+            java.security.Signature s = java.security.Signature.getInstance("SHA256withRSA");
+            s.initVerify(k);
+            s.update(bienNhan);
+            return s.verify(chuKy);
+        } catch (java.security.GeneralSecurityException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @Test
+    void bienNhanSacCungDuocKyVaSuaMotByteLaSai() {
+        TheGia the = DuLieuMau.phatHanhVaDoiPin();
+        assertEquals(0x9000, the.gui(0x32, noi(so4(500_000), so8(1), so4(ViMau.TG)), 0xAE));
+        assertEquals(0x9000, the.gui(0x40, noi(so8(0x1234), so4(1), so4(ViMau.TG)), -1));
+        assertEquals(0x9000, the.gui(0x41, noi(so8(0x1234), so4(12_500), so4(3_500), so4(ViMau.TG)), 0xAE));
+        byte[] r = the.duLieu().clone();
+        byte[] bn = java.util.Arrays.copyOf(r, 46);
+        byte[] ck = java.util.Arrays.copyOfRange(r, 46, 174);
+        assertTrue(kiemChuKyThe(the, bn, ck));
+        bn[29] ^= 1; // sua so tien
+        assertFalse(kiemChuKyThe(the, bn, ck), "sua bien nhan thi chu ky sai");
+        // GET_LAST_RECEIPT tra dung ban da ky
+        assertEquals(0x9000, the.gui(0x43, null, 0xAE));
+        assertArrayEquals(r, the.duLieu());
     }
 }

@@ -15,7 +15,7 @@ import thesac.server.du_lieu.NguoiDungRepository;
 import thesac.server.du_lieu.VaiTro;
 
 /**
- * Phan quyen (TK tong muc 10) — moi request /api deu qua day:
+ * Phan quyen (TK tong muc 10; chu the chi vao /api/toi, /api/cua-toi, /api/tram/) — moi request /api deu qua day:
  * 1. Lay token "Authorization: Bearer ...", kiem chu ky + han + tai khoan con hoat dong -> sai: 401.
  * 2. Tra bang QUYEN theo method + duong dan -> vai tro khong co trong danh sach: 403.
  * Rieng POST /api/dang-nhap va OPTIONS (CORS preflight) khong can token.
@@ -29,6 +29,9 @@ public class BoLocPhanQuyen extends OncePerRequestFilter {
     private static final Set<VaiTro> QUAY = EnumSet.of(VaiTro.ADMIN, VaiTro.NHAN_VIEN);
     private static final Set<VaiTro> TRAM = EnumSet.of(VaiTro.ADMIN, VaiTro.TRAM);
     private static final Set<VaiTro> ADMIN = EnumSet.of(VaiTro.ADMIN);
+    /** Tai khoan cua he thong (khong gom chu the). */
+    private static final Set<VaiTro> NOI_BO = EnumSet.of(VaiTro.ADMIN, VaiTro.NHAN_VIEN, VaiTro.TRAM);
+    private static final Set<VaiTro> CHU_THE = EnumSet.of(VaiTro.CHU_THE);
 
     private final MaJwt jwt;
     private final NguoiDungRepository nguoiDung;
@@ -42,13 +45,20 @@ public class BoLocPhanQuyen extends OncePerRequestFilter {
     static Set<VaiTro> quyen(String method, String duong) {
         boolean get = method.equals("GET");
         if (duong.equals("/api/toi")) return MOI_VAI_TRO;
+        if (duong.startsWith("/api/cua-toi")) return CHU_THE;                    // chu the: the, lich su cua minh
         if (duong.startsWith("/api/nguoi-dung")) return ADMIN;
-        if (duong.startsWith("/api/tram/")) return MOI_VAI_TRO;
+        if (duong.startsWith("/api/tram/")) return get ? MOI_VAI_TRO : ADMIN;      // xem tram; sua tram: admin
+        if (duong.startsWith("/api/xac-thuc-the")) return NOI_BO;               // challenge-response the
+        if (duong.equals("/api/khoa-server")) return QUAY;                       // phat hanh: khoa cong khai server
+        if (duong.startsWith("/api/khoi-phuc/") && (duong.endsWith("/duyet") || duong.endsWith("/tu-choi")))
+            return ADMIN;                                                        // quen PIN: admin duyet
+        if (duong.startsWith("/api/khoi-phuc")) return QUAY;                     // quen PIN: tao, thuc hien
         if (duong.startsWith("/api/phien")) return TRAM;                         // tao/tien do/ket thuc phien
         if (duong.startsWith("/api/lenh-nap")) return QUAY;                      // nap tien
         if (duong.equals("/api/the")) return QUAY;                               // dang ky the, danh sach
-        if (duong.startsWith("/api/the/") && get) return MOI_VAI_TRO;           // tram xem so du server
-        if (duong.equals("/api/bien-nhan")) return get ? ADMIN : MOI_VAI_TRO;    // gui: tram+quay; xem: admin
+        if (duong.startsWith("/api/the/") && duong.endsWith("/khoa")) return ADMIN; // danh sach den
+        if (duong.startsWith("/api/the/")) return get ? NOI_BO : QUAY;          // xem so du; tao tai khoan, mo khoa
+        if (duong.equals("/api/bien-nhan")) return get ? ADMIN : NOI_BO;         // gui: tram+quay; xem: admin
         return ADMIN;                                                            // con lai: chi admin
     }
 

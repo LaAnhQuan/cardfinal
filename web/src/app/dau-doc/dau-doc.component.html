@@ -1,0 +1,33 @@
+<section class="dau-doc">
+  <form class="may" (ngSubmit)="doiMay()">
+    <span class="nhan">Máy này</span>
+    <label>Đầu đọc (cổng)
+      <input name="cong" type="number" min="1024" max="65535" [(ngModel)]="cong" data-test="cong-bridge">
+    </label>
+    @if (coTram()) {
+      <label>Mã trạm
+        <input name="tram" type="number" min="1" [(ngModel)]="tram" data-test="ma-tram">
+      </label>
+    }
+    <button type="submit" class="phu">Áp dụng</button>
+  </form>
+
+  @if (dsThe(); as ds) {
+    <div class="vi-the">
+      <span class="nhan">Thẻ giả lập ở đầu đọc này</span>
+      @for (t of ds; track t.so) {
+        <button type="button" class="the" [class.dang]="t.dangCam" [disabled]="dangChay() || t.dangCam"
+          (click)="cam(t.so)" [attr.data-test]="'the-' + t.so">
+          {{ t.dangCam ? '▶ ' : '' }}Thẻ {{ t.so }}: {{ t.maThe ?? 'trắng' }}
+          @if (!t.dangCam && t.oDauDoc) { <small>(ở :{{ t.oDauDoc }})</small> }
+        </button>
+      }
+      <button type="button" class="phu" (click)="rutRa()" [disabled]="dangChay()">Rút thẻ ra</button>
+      <button type="button" class="phu" (click)="theMoi()" [disabled]="dangChay()">+ Thẻ trắng mới</button>
+    </div>
+    <p class="goi-y">Bấm một thẻ để cắm vào đầu đọc này (thẻ đang ở đầu đọc khác sẽ được rút ra, như cầm thẻ từ quầy sang trạm).
+      Thẻ giữ nguyên số dư, PIN; cắm lại phải nhập PIN. Mất hết khi tắt bridge.</p>
+  } @else if (loi()) {
+    <p class="goi-y">{{ loi() }}</p>
+  }
+</section>

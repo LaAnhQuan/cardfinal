@@ -39,3 +39,6 @@ button:hover:not(:disabled) { background: var(--chinh-dam); }
 button:disabled { opacity: .5; cursor: not-allowed; }
 button.phu { background: #fff; color: var(--chinh); border: 1px solid var(--chinh); }
 button.phu:hover:not(:disabled) { background: #f0fdfa; }
+
+/* Hop 16/12: the da qua challenge-response voi server */
+.ok-chu { color: var(--chinh); font-weight: 600; }

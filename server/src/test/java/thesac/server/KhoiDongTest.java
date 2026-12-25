@@ -22,12 +22,16 @@ class KhoiDongTest {
     @Autowired BangGiaRepository bangGiaRepo;
 
     @Test
-    void flywayDaChayV1DenV3() { // V3: bang nguoi_dung (phan quyen)
+    void flywayDaChayV1DenV8() { // V3: nguoi_dung; V4: tram 2; V5: tai khoan chu the; V6: challenge the; V7: khoi phuc; V8: nhat ky, danh sach den
         var daChay = flyway.info().applied();
-        assertEquals(3, daChay.length);
+        assertEquals(8, daChay.length);
         assertEquals("1", daChay[0].getVersion().getVersion());
         assertEquals("2", daChay[1].getVersion().getVersion());
         assertEquals("3", daChay[2].getVersion().getVersion());
+        assertEquals("4", daChay[3].getVersion().getVersion());
+        assertEquals("5", daChay[4].getVersion().getVersion());
+        assertEquals("6", daChay[5].getVersion().getVersion());
+        assertEquals("7", daChay[6].getVersion().getVersion());
     }
 
     @Test
@@ -42,5 +46,12 @@ class KhoiDongTest {
     void coBangGiaCcs2VaType2() {
         assertTrue(bangGiaRepo.findAll().stream().anyMatch(g -> g.getLoaiCong().equals("CCS2")));
         assertTrue(bangGiaRepo.findAll().stream().anyMatch(g -> g.getLoaiCong().equals("TYPE2")));
+    }
+
+    @Test
+    void tram2DungCongType2() {
+        Tram t = tramRepo.findById(2).orElseThrow();
+        assertEquals("TYPE2", t.getLoaiCong());
+        assertEquals(22000, t.getCongSuatToiDaW());
     }
 }

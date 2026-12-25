@@ -3,6 +3,7 @@ thesac\backend\DichVuThe.class
 thesac\HoSo.class
 thesac\backend\XuLyLoi.class
 thesac\MatMa.class
+thesac\backend\KhoTheGia.class
 thesac\backend\KetNoiThe.class
 thesac\TheSacApplet.class
 thesac\Ma.class
@@ -11,6 +12,7 @@ thesac\Vi.class
 thesac\backend\ThePcsc.class
 thesac\QuanLyPin.class
 thesac\backend\BackendApplication.class
+thesac\backend\CacDauDoc.class
 thesac\backend\CauHinhThe.class
 thesac\backend\TheJCardSim.class
 thesac\backend\Hex.class

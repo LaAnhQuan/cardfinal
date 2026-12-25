@@ -10,3 +10,4 @@ header {
 nav a { color: #ccfbf1; text-decoration: none; padding: 4px 8px; border-radius: 4px; }
 nav a.dang { background: rgba(255, 255, 255, .15); color: #fff; }
 .nguoi { margin-left: auto; display: flex; gap: 8px; align-items: center; font-size: .9rem; }
+.may { font-size: .8rem; color: #ccfbf1; font-family: ui-monospace, Consolas, monospace; }

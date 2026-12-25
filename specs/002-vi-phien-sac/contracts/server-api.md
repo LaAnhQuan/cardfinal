@@ -11,11 +11,41 @@ CORS: `http://localhost:4300`. Chỉ nghe `127.0.0.1`.
 | `POST /the` | `{ "maThe", "khoaCongKhai": "base64 128 byte", "hoSo": { "hoTen", "soDienThoai", "bienSo", "loaiXe", "congSac" } }` | `maThe` | 400 sai định dạng; 409 mã thẻ đã có |
 | `GET /the/{maThe}` | – | `soDu, tongChi, hang, counterCuoi, phienDangMo` (mã phiên hoặc `null`) | 404 |
 
+## Xác thực thẻ: challenge–response (sau họp 16/12)
+
+Vai trò: ADMIN, NHAN_VIEN, TRAM. Bảng `thach_thuc` (migration V6).
+
+| API | Vào | Ra | Lỗi |
+|---|---|---|---|
+| `POST /xac-thuc-the/thach-thuc` | `{ "maThe" }` | `maThachThuc`, `thachThuc` (R, 32 ký tự hex = 16 byte ngẫu nhiên), `hanGiay` (60) | 400 sai mã thẻ; 404 thẻ chưa đăng ký |
+| `POST /xac-thuc-the/kiem` | `{ "maThachThuc", "chuKy": "hex 128 byte" }` | `thatThe`, `maThe`, `trangThai` (`HOAT_DONG`/`BAO_MAT`), `lyDo` khi sai | 400 chữ ký sai định dạng (challenge vẫn còn dùng được); 404 không có challenge; 409 challenge đã dùng |
+
+- Thẻ ký `M = "EVA1" | mã thẻ 8 | R 16` theo SHA256withRSA.
+- Server kiểm chữ ký bằng `the.khoa_cong_khai`.
+- Mỗi challenge chỉ được kiểm **một lần**, dù kết quả đúng hay sai. Challenge quá 60 giây thì trả `thatThe: false`.
+
+## Khóa server và khôi phục khi quên PIN (đợt 2)
+
+| API | Vai trò | Vào | Ra | Lỗi |
+|---|---|---|---|---|
+| `GET /khoa-server` | QUAY | – | `modulus` (hex 128 byte), `soMu` `010001` | 503 chưa có khóa |
+| `POST /khoi-phuc` | QUAY | `{ "maThe", "lyDo" }` | yêu cầu, trạng thái `CHO_DUYET` | 400; 404 thẻ; 409 thẻ đã có yêu cầu đang mở |
+| `GET /khoi-phuc?trangThai=` | QUAY | – | `yeuCau[]` (100 mới nhất) | 400 trạng thái lạ |
+| `POST /khoi-phuc/{id}/duyet` | ADMIN | `{ "ghiChu" }` | `DA_DUYET` | 409 không chờ duyệt; 409 **người duyệt trùng người tạo** |
+| `POST /khoi-phuc/{id}/tu-choi` | ADMIN | `{ "ghiChu" }` | `TU_CHOI` | 409 |
+| `POST /khoi-phuc/{id}/thuc-hien` | QUAY | `{ "duLieuThe": "hex 144 byte" }` (nonce \| bản dự phòng) | `maThe`, `khoaMoi` (hex 128), `chuKy` (hex 128) | 400; 409 chưa duyệt; 409 bản dự phòng không mở được (cấp thẻ mới); 503 |
+| `POST /khoi-phuc/{id}/hoan-tat` | QUAY | – | `DA_XONG` | 409 chưa thực hiện |
+
+- **Gọi `thuc-hien`:** server giải bản dự phòng bằng khóa riêng để lấy K. Sau đó mã K bằng `the.khoa_cong_khai` (RSA-PKCS1) và ký `"EVR1" | mã thẻ | nonce | khoaMoi`. Server không lưu K, không nhận PIN.
+- **Gọi lại `thuc-hien`:** được phép khi bước trên thẻ lỗi. Mỗi lần thẻ gửi nonce mới. Bảng `yeu_cau_khoi_phuc` (V7) ghi người tạo, người duyệt, người thực hiện, số lần và thời gian.
+
 ## Trạm
 
 | API | Ra |
 |---|---|
 | `GET /tram/{maTram}` | `maTram, ten, loaiCong, congSuatToiDaW, giaKwh` (giá hiện hành), `soDuToiThieu` (50000). Mốc cảnh báo 20.000 đ do web tự cấu hình |
+
+Trạm `hoatDong = false` (admin tạm ngừng): `POST /phien` trả 409 "Trạm … đang tạm ngừng".
 
 ## Lệnh nạp
 
@@ -50,7 +80,31 @@ nhân hết rồi mới chia một lần.
 | `POST /bien-nhan` | `{ "hex": "46 hoặc 174 byte" }` | `ketQua`: `HOP_LE` \| `DA_NHAN` \| `CAN_XEM`, `ghiChu`, `soDuServer` |
 
 Lỗi 400: hex sai độ dài, phiên bản ≠ 1, loại lạ; 404: mã thẻ lạ. Thứ tự đối soát: TK bước 1 mục 8.5.
-Chữ ký (128 byte cuối) bước 1 lưu `NULL` nếu toàn 0, không kiểm.
+Chữ ký (128 byte cuối) **bắt buộc** (sau họp 16/12): server kiểm SHA256withRSA bằng khóa công khai của thẻ ngay sau
+khi tìm thấy thẻ. Thiếu (46 byte, hoặc 128 byte 0) hoặc sai → `CAN_XEM`, ghi chú "Chữ ký …: không ghi nhận", **không
+lưu biên nhận, không đổi số dư**, ghi nhật ký `CANH_BAO`. Biên nhận hợp lệ lưu cả chữ ký.
+
+## Quản trị (chỉ ADMIN; đợt 3 sau họp 16/12)
+
+| API | Vào | Ra / ghi chú |
+|---|---|---|
+| `GET /tram` | – | `tram[]`: `maTram, ten, loaiCong, congSuatToiDaW, hoatDong, giaKwh` |
+| `POST /tram` | `{ maTram, ten, loaiCong, congSuatToiDaW, hoatDong? }` | thêm; 409 trùng mã; 400 tên 1–64, công suất 1.000–400.000 W, cổng `[A-Z0-9_]{2,16}` |
+| `POST /tram/{maTram}` | `{ ten, loaiCong, congSuatToiDaW, hoatDong? }` | sửa / tạm ngừng; 404 |
+| `GET /bang-gia` | – | `gia[]`: `id, loaiCong, giaKwh, hieuLucTu, dangApDung` (mới nhất trước) |
+| `POST /bang-gia` | `{ loaiCong, giaKwh (500–50.000), hieuLucTu? "yyyy-MM-ddTHH:mm", trống = ngay }` | **chỉ thêm**, không sửa dòng cũ (giữ lịch sử; phiên chốt giá lúc tạo) |
+| `GET /danh-sach-den` | – | `the[]`: `maThe, hoTen, trangThai (KHOA \| BAO_MAT), lyDo, soDu` |
+| `POST /the/{maThe}/khoa` | `{ lyDo }` (1–200 ký tự) | trạng thái `KHOA`: không nạp, không mở phiên, trạm chặn; 409 đã khóa |
+| `POST /the/{maThe}/mo-khoa` | – | QUẦY mở thẻ `BAO_MAT`; thẻ `KHOA` chỉ ADMIN mở (403); 409 thẻ đang hoạt động |
+| `GET /thong-ke?tu=&den=` | ngày `yyyy-MM-dd`, trống = 30 ngày gần nhất | `soPhien, doanhThu, sanLuongWh` (phiên `KET_THUC`, tức đã có biên nhận ký số), `soLanNap, tienNap` (lệnh `DA_NAP`), `theMoi`, `theoNgay[]`, `theoTram[]` |
+| `GET /nhat-ky?maThe=&loai=` | – | 200 dòng mới nhất: `id, luc, loai, maThe, nguoi, noiDung` |
+| `GET /nhat-ky/kiem` | – | `hopLe, soDong, dongSai?, lyDo?` |
+
+**Nhật ký (bảng `nhat_ky`, V8):** chỉ thêm, không có API sửa/xóa. Ghi trong cùng transaction với nghiệp vụ. Loại:
+`PHAT_HANH, TAO_LENH_NAP, HUY_LENH_NAP, NAP, SAC, NANG_HANG, KHOA_THE, MO_THE, KHOI_PHUC, TAI_KHOAN, TRAM, BANG_GIA,
+CANH_BAO`. Chuỗi băm `hash = SHA-256(hash dòng trước ‖ lúc ‖ loại ‖ mã thẻ ‖ người ‖ nội dung)`, dòng đầu nối với 64 số
+0; `nhat_ky_dau.hash_cuoi` giữ hash dòng cuối (phát hiện xóa đuôi) và là khóa `SELECT … FOR UPDATE` để ghi đồng thời
+không rẽ nhánh. Sửa/xóa thẳng trong CSDL → `/nhat-ky/kiem` báo dòng đầu tiên sai.
 
 ## Đăng nhập và phân quyền (thêm sau bước 1, theo TK tổng mục 10)
 
@@ -63,14 +117,25 @@ hoặc tài khoản bị khóa → 401; vai trò không đủ → 403. JWT HS256
 | `POST /dang-nhap` | `{ tenDangNhap, matKhau }` | `token, id, tenDangNhap, hoTen, vaiTro, hoatDong` (401 sai — cùng một câu cho sai tên và sai mật khẩu) |
 | `GET /toi` | – | thông tin tài khoản đang đăng nhập |
 | `GET /nguoi-dung` | – | `nguoiDung[]` |
-| `POST /nguoi-dung` | `{ tenDangNhap, hoTen, matKhau (8–72), vaiTro }` | `id` (409 trùng tên) |
+| `POST /nguoi-dung` | `{ tenDangNhap, hoTen, matKhau (8–72), vaiTro, maThe? }` (`CHU_THE` bắt buộc `maThe`; `hoTen` trống thì lấy theo hồ sơ) | `id` (409 trùng tên hoặc chủ thẻ đã có tài khoản; 404 thẻ lạ) |
 | `POST /nguoi-dung/{id}/khoa` \| `/mo` | – | – (409 tự khóa mình) |
 | `GET /the` | – | `the[]`: `maThe, hoTen, soDu, tongChi, hang, counterCuoi, trangThai` |
 | `GET /bien-nhan?ketQua=CAN_XEM` | – | `bienNhan[]` (500 mới nhất) |
+| `POST /the/{maThe}/tai-khoan` | `{ tenDangNhap, matKhau }` | `id` — quầy tạo tài khoản `CHU_THE` cho chủ thẻ của thẻ này |
+| `POST /the/{maThe}/mo-khoa` | – | – — quầy mở lại thẻ đã báo mất |
+| `GET /cua-toi/the` | – | `hoSo{hoTen, soDienThoai, bienSo, loaiXe, congSac}`, `the[]{maThe, trangThai, soDu, tongChi, hang, phanTramGiam, taoLuc}` |
+| `GET /cua-toi/phien` | – | `phien[]` (50 mới nhất): `maPhien, maThe, maTram, tenTram, giaKwh, phanTramGiam, wh, soTien, trangThai, taoLuc, ketThucLuc` |
+| `GET /cua-toi/nap` | – | `nap[]` (50 mới nhất): `maLenh, maThe, soTien, hinhThuc, trangThai, taoLuc` |
+| `POST /cua-toi/the/{maThe}/bao-mat` | – | – (404 nếu không phải thẻ của mình). Thẻ `BAO_MAT`: `POST /lenh-nap` và `POST /phien` trả 409 |
 
-| Đường dẫn | ADMIN | NHAN_VIEN | TRAM |
-|---|:-:|:-:|:-:|
-| `/nguoi-dung/**`, `GET /bien-nhan` | x | | |
-| `POST /the`, `GET /the`, `/lenh-nap/**` | x | x | |
-| `/phien/**` | x | | x |
-| `GET /the/{maThe}`, `GET /tram/{maTram}`, `POST /bien-nhan`, `/toi` | x | x | x |
+Chủ thẻ được xác định **từ token** (`nguoi_dung.chu_the_id`, migration V5), không từ tham số, nên không xem được thẻ người khác.
+Biên nhận của thẻ đã báo mất vẫn được đối soát (tiền đã trừ trên thẻ).
+
+| Đường dẫn | ADMIN | NHAN_VIEN | TRAM | CHU_THE |
+|---|:-:|:-:|:-:|:-:|
+| `/nguoi-dung/**`, `GET /bien-nhan` | x | | | |
+| `POST /the`, `GET /the`, `/lenh-nap/**`, `POST /the/{maThe}/tai-khoan`, `POST /the/{maThe}/mo-khoa` | x | x | | |
+| `/phien/**` | x | | x | |
+| `GET /the/{maThe}`, `POST /bien-nhan` | x | x | x | |
+| `/cua-toi/**` | | | | x |
+| `GET /tram/{maTram}`, `/toi` | x | x | x | x |

@@ -44,7 +44,9 @@ public class DichVuPhien {
     public Map<String, Object> tao(String maThe, Integer maTram) {
         if (maTram == null) throw LoiNghiepVu.saiDuLieu("Thiếu maTram");
         The the = dvThe.layTheDeSua(maThe);
+        DichVuThe.kiemHoatDong(the);
         Tram tram = dvTram.layTram(maTram);
+        if (!tram.isHoatDong()) throw LoiNghiepVu.xungDot("Trạm " + maTram + " đang tạm ngừng");
         if (!phienRepo.findByMaTheAndTrangThaiInOrderByTaoLucDesc(maThe, PHIEN_CHAN).isEmpty())
             throw LoiNghiepVu.xungDot("Thẻ đang có phiên sạc chưa xong, hãy kết thúc phiên đó trước");
         if (the.getSoDu() < soDuToiThieu)

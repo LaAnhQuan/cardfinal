@@ -1,13 +1,16 @@
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { BienNhan, LoiBridge, TheService, TrangThaiThe } from '../the.service';
+import { DauDocComponent } from '../dau-doc/dau-doc.component';
+import { maTramMay } from '../may';
+import { BienNhan, LoiBridge, PIN_MAC_DINH, TheService, TrangThaiThe } from '../the.service';
 import {
-  CANH_BAO_SO_DU, GIAM_THEO_HANG, KetQuaDoiSoat, LoiServer, MA_TRAM, ServerService, TEN_HANG, Tram,
+  CANH_BAO_SO_DU, GIAM_THEO_HANG, KetQuaDoiSoat, LoiServer, ServerService, TEN_HANG, Tram, xacThucTheQuaServer,
   dinhDangTien, tinhTien, whToiDa,
 } from '../server.service';
 
-type Buoc = 'cam' | 'pin' | 'san-sang' | 'dang-sac' | 'xong';
+/** doi-pin: the moi (CHO_DOI_PIN) bat buoc doi PIN mac dinh ngay tai tram truoc khi dung. */
+type Buoc = 'cam' | 'doi-pin' | 'pin' | 'san-sang' | 'dang-sac' | 'xong';
 
 /** Phien dang chay ma web dang giu (mat khi tai lai trang / "mo phong mat ket noi"). */
 interface PhienWeb {
@@ -23,7 +26,7 @@ interface PhienWeb {
  */
 @Component({
   selector: 'app-tram',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, DauDocComponent],
   templateUrl: './tram.component.html',
   styleUrl: './tram.component.css',
 })
@@ -31,7 +34,7 @@ export class TramComponent implements OnInit, OnDestroy {
   private the = inject(TheService);
   private server = inject(ServerService);
 
-  readonly maTram = MA_TRAM;
+  readonly maTram = maTramMay();
   readonly tenHang = TEN_HANG;
   readonly tien = dinhDangTien;
   readonly canhBao = CANH_BAO_SO_DU;
@@ -39,6 +42,8 @@ export class TramComponent implements OnInit, OnDestroy {
   buoc = signal<Buoc>('cam');
   dangChay = signal(false);
   thongBao = signal<{ loai: 'ok' | 'loi' | 'vang'; noiDung: string } | null>(null);
+  /** Ma the da qua challenge-response voi server (null = chua xac thuc). */
+  theThat = signal<string | null>(null);
   tram = signal<Tram | null>(null);
   trangThai = signal<TrangThaiThe | null>(null);
   /** Phien do tren the (co phien = 1 khi cam the). */
@@ -53,6 +58,11 @@ export class TramComponent implements OnInit, OnDestroy {
   loiGuiServer = signal<string | null>(null);
 
   pin = '';
+  /** Doi PIN: bat buoc lan dau (buoc doi-pin) hoac khach tu doi khi da nhap PIN (buoc san-sang). */
+  pinCu = '';
+  pinMoi = '';
+  pinMoi2 = '';
+  moDoiPin = signal(false);
   tocDo = 10;
 
   giaKwh = computed(() => this.phien()?.giaKwh ?? this.tram()?.giaKwh ?? 0);
@@ -84,9 +94,16 @@ export class TramComponent implements OnInit, OnDestroy {
     return this.chay(async () => {
       const t = await this.the.trangThai();
       this.trangThai.set(t);
+      if (t.trangThai === 0) throw new LoiBridge('Thẻ trắng, chưa phát hành');
+      // Hop 16/12: xac thuc THE truoc moi buoc khac (truoc ca PIN) — challenge do server sinh va kiem
+      await this.xacThucThe(t.maThe ?? '');
+      if (t.trangThai === 1) { // the moi: bat buoc doi PIN mac dinh truoc khi lam bat cu viec gi
+        this.phienDo.set(null);
+        this.buoc.set('doi-pin');
+        return `Thẻ ${t.maThe} đang dùng PIN mặc định ${PIN_MAC_DINH}. Bắt buộc đổi PIN trước khi sạc.`;
+      }
       if (t.trangThai !== 2 && t.trangThai !== 3)
-        throw new LoiBridge(t.trangThai === 1 ? 'Khách chưa đổi PIN tạm: đến quầy để kích hoạt thẻ'
-          : 'Thẻ không dùng được để sạc (' + t.tenTrangThai + ')');
+        throw new LoiBridge('Thẻ không dùng được để sạc (' + t.tenTrangThai + ')');
       await this.dongBoBienNhan();
       const p = await this.the.phien();
       this.phienDo.set(p.coPhien ? p.maPhien : null);
@@ -96,25 +113,74 @@ export class TramComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** Challenge-response voi server; sai thi chan, khong cho nhap PIN. */
+  private async xacThucThe(maThe: string) {
+    let kq;
+    try {
+      kq = await xacThucTheQuaServer(this.server, maThe, r => this.the.kyThachThuc(r));
+    } catch (e) {
+      if (e instanceof LoiServer && e.http === 404) throw new LoiServer(`Thẻ ${maThe} chưa đăng ký với hệ thống`, 404);
+      throw e;
+    }
+    if (!kq.thatThe) throw new LoiBridge(`Không xác thực được thẻ ❌ — ${kq.lyDo ?? 'chữ ký sai'}`);
+    if (kq.trangThai === 'BAO_MAT') throw new LoiBridge(`Thẻ ${maThe} đã được chủ thẻ báo mất, không thể sạc`);
+    if (kq.trangThai === 'KHOA') throw new LoiBridge(`Thẻ ${maThe} nằm trong danh sách đen, không thể sạc`);
+    this.theThat.set(maThe);
+  }
+
   // ---------- Buoc 2: PIN ----------
 
   nhapPin() {
     return this.chay(async () => {
       await this.the.xacThucPin(this.pin);
-      const v = await this.the.vi();
-      this.soDu.set(v.soDu);
-      this.hang.set(v.hang);
-      this.anh.set(await this.the.docAnh().catch(() => ''));
-      if (this.phienDo()) {
-        this.buoc.set('san-sang');
-        return 'Đúng PIN. Thẻ có phiên dở: bấm "Kết thúc phiên dở".';
-      }
-      await this.donPhienServerKhongCoTrenThe();
-      this.buoc.set('san-sang');
-      if (!this.duTien())
-        return `Số dư ${dinhDangTien(v.soDu)} dưới ${dinhDangTien(this.tram()?.soDuToiThieu)}: vui lòng nạp tiền tại quầy.`;
-      return 'Đúng PIN. Sẵn sàng sạc.';
+      return this.sauXacThucPin('');
     }, () => (this.pin = ''));
+  }
+
+  /** Lan dau dung the: nhap PIN mac dinh + PIN moi, the chuyen sang HOAT_DONG va giu trang thai da nhap PIN. */
+  doiPinLanDau() {
+    return this.chay(async () => {
+      this.kiemPinMoi();
+      await this.the.xacThucPin(this.pinCu);
+      await this.the.doiPin(this.pinCu, this.pinMoi);
+      this.trangThai.set(await this.the.trangThai());
+      return this.sauXacThucPin('Đã đổi PIN. ');
+    }, () => this.xoaODoiPin());
+  }
+
+  /** Khach tu doi PIN (da nhap PIN o buoc 2). */
+  doiPin() {
+    return this.chay(async () => {
+      this.kiemPinMoi();
+      await this.the.doiPin(this.pinCu, this.pinMoi);
+      this.moDoiPin.set(false);
+      return 'Đã đổi PIN. Lần sau dùng PIN mới.';
+    }, () => this.xoaODoiPin());
+  }
+
+  private kiemPinMoi() {
+    if (!/^\d{6}$/.test(this.pinMoi)) throw new LoiBridge('PIN mới phải gồm đúng 6 chữ số');
+    if (this.pinMoi !== this.pinMoi2) throw new LoiBridge('Hai lần nhập PIN mới không khớp');
+    if (this.pinMoi === PIN_MAC_DINH) throw new LoiBridge('PIN mới không được là PIN mặc định 111111');
+  }
+
+  private xoaODoiPin() { this.pinCu = this.pinMoi = this.pinMoi2 = ''; }
+
+  /** Sau khi the da nhan PIN: doc vi, anh, phien; sang buoc san-sang. */
+  private async sauXacThucPin(dau: string): Promise<string> {
+    const v = await this.the.vi();
+    this.soDu.set(v.soDu);
+    this.hang.set(v.hang);
+    this.anh.set(await this.the.docAnh().catch(() => ''));
+    if (this.phienDo()) {
+      this.buoc.set('san-sang');
+      return dau + 'Đúng PIN. Thẻ có phiên dở: bấm "Kết thúc phiên dở".';
+    }
+    await this.donPhienServerKhongCoTrenThe();
+    this.buoc.set('san-sang');
+    if (!this.duTien())
+      return dau + `Số dư ${dinhDangTien(v.soDu)} dưới ${dinhDangTien(this.tram()?.soDuToiThieu)}: vui lòng nạp tiền tại quầy.`;
+    return dau + 'Đúng PIN. Sẵn sàng sạc.';
   }
 
   // ---------- Buoc 3: bat dau ----------
@@ -298,6 +364,21 @@ export class TramComponent implements OnInit, OnDestroy {
     this.anh.set('');
     this.buoc.set('cam');
     this.thongBao.set({ loai: 'vang', noiDung: 'Đã bỏ mọi trạng thái web đang giữ. Cắm lại thẻ để tiếp tục.' });
+  }
+
+  /**
+   * Dau doc vua doi the / rut the ra giua chung: dung dong ho, ve buoc cam the.
+   * Van giu phien web dang chay (Wh) de neu cam lai dung the thi "Ket thuc phien do" dung so Wh nay.
+   */
+  daDoiThe() {
+    this.dungDongHo();
+    this.buoc.set('cam');
+    this.trangThai.set(null);
+    this.theThat.set(null);
+    this.phienDo.set(null);
+    this.moDoiPin.set(false);
+    this.anh.set('');
+    this.thongBao.set({ loai: 'vang', noiDung: 'Thẻ trong đầu đọc đã đổi. Bấm "Đọc thẻ".' });
   }
 
   rutThe() {

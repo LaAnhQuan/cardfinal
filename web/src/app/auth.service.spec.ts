@@ -35,6 +35,13 @@ describe('AuthService', () => {
     expect(auth.trangChinh()).toBe('/tram');
   });
 
+  it('chu the vao trang The cua toi, khong vao duoc quay/tram', async () => {
+    await dangNhap('CHU_THE');
+    expect(auth.trangChinh()).toBe('/cua-toi');
+    expect(auth.co('NHAN_VIEN', 'ADMIN')).toBeFalse();
+    expect(auth.co('TRAM', 'ADMIN')).toBeFalse();
+  });
+
   it('gan token cho server, KHONG gui token cho card-bridge', async () => {
     await dangNhap('NHAN_VIEN');
     const c = TestBed.inject(HttpClient);

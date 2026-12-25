@@ -9,10 +9,18 @@ import org.junit.jupiter.api.function.Executable;
 /** DichVuThe chay voi the jCardSim that (applet TheSacApplet). */
 class DichVuTheTest {
 
+    /** Khoa server RSA that (sinh mot lan): the ma ban du phong K bang no nen khoa gia bi tu choi. */
+    static final byte[] KHOA_SERVER;
+    static {
+        try {
+            KHOA_SERVER = CauHinhThe.taoModulusServer();
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     static DichVuThe moi() {
-        byte[] mod = new byte[128];
-        Arrays.fill(mod, (byte) 0xC1);
-        return new DichVuThe(new TheJCardSim(), mod);
+        return new DichVuThe(new TheJCardSim(), KHOA_SERVER);
     }
 
     static LoiThe loi(Executable e) { return assertThrows(LoiThe.class, e); }
@@ -31,17 +39,19 @@ class DichVuTheTest {
     }
 
     @Test
-    void phatHanhTraPinTamVaPuk() {
+    void phatHanhDungPinMacDinh() { // hop 16/12: PIN mac dinh 111111, khong co PUK
         DichVuThe dv = moi();
         Map<String, Object> kq = dv.phatHanh("EV000001");
-        assertTrue(((String) kq.get("pinTam")).matches("\\d{6}"));
-        assertTrue(((String) kq.get("puk")).matches("\\d{12}"));
+        assertEquals("111111", kq.get("pinMacDinh"));
+        assertFalse(kq.containsKey("puk"));
         Map<String, Object> t = dv.trangThai();
         assertEquals(1, t.get("trangThai"));
         assertEquals("CHO_DOI_PIN", t.get("tenTrangThai"));
         assertEquals("EV000001", t.get("maThe"));
         assertEquals(5, t.get("lanPin"));
-        assertEquals(10, t.get("lanPuk"));
+        assertFalse(t.containsKey("lanPuk"));
+        dv.xacThucPin("111111");
+        assertEquals(400, loi(() -> dv.doiPin("111111", "111111")).http);
     }
 
     @Test
@@ -83,7 +93,7 @@ class DichVuTheTest {
     @Test
     void quyTrinhTaiQuay() {
         DichVuThe dv = moi();
-        String pin = (String) dv.phatHanh("EV000001").get("pinTam");
+        String pin = (String) dv.phatHanh("EV000001").get("pinMacDinh");
         dv.xacThucPin(pin);
         dv.ghiHoSo(hoSoMau());
         dv.doiPin(pin, "654321");
@@ -99,7 +109,7 @@ class DichVuTheTest {
     @Test
     void hoSoQuaDai() {
         DichVuThe dv = moi();
-        String pin = (String) dv.phatHanh("EV000001").get("pinTam");
+        String pin = (String) dv.phatHanh("EV000001").get("pinMacDinh");
         dv.xacThucPin(pin);
         LoiThe e = loi(() -> dv.ghiHoSo(Map.of("hoTen", "x".repeat(65))));
         assertEquals(400, e.http);
@@ -109,7 +119,7 @@ class DichVuTheTest {
     @Test
     void docHoSoKhiChuaDoiPinTam() {
         DichVuThe dv = moi();
-        String pin = (String) dv.phatHanh("EV000001").get("pinTam");
+        String pin = (String) dv.phatHanh("EV000001").get("pinMacDinh");
         dv.xacThucPin(pin);
         assertEquals(409, loi(dv::docHoSo).http);
     }
@@ -117,7 +127,7 @@ class DichVuTheTest {
     @Test
     void rutTheThiPhaiNhapLaiPin() {
         DichVuThe dv = moi();
-        String pin = (String) dv.phatHanh("EV000001").get("pinTam");
+        String pin = (String) dv.phatHanh("EV000001").get("pinMacDinh");
         dv.xacThucPin(pin);
         dv.doiPin(pin, "654321");
         dv.rutThe();
@@ -129,32 +139,20 @@ class DichVuTheTest {
     @Test
     void doiPinTrungPinCu() {
         DichVuThe dv = moi();
-        String pin = (String) dv.phatHanh("EV000001").get("pinTam");
+        String pin = (String) dv.phatHanh("EV000001").get("pinMacDinh");
         dv.xacThucPin(pin);
         assertEquals(400, loi(() -> dv.doiPin(pin, pin)).http);
     }
 
     @Test
-    void khoaPinRoiMoBangPuk() {
-        DichVuThe dv = moi();
-        Map<String, Object> kq = dv.phatHanh("EV000001");
-        for (int i = 4; i >= 0; i--) assertEquals(i, loi(() -> dv.xacThucPin("000000")).conLai);
-        LoiThe e = loi(() -> dv.xacThucPin((String) kq.get("pinTam")));
-        assertEquals(403, e.http);
-        assertEquals("6983", e.sw);
-        dv.moKhoaPin((String) kq.get("puk"), "777777");
-        dv.xacThucPin("777777");
-        assertEquals(5, dv.trangThai().get("lanPin"));
-    }
-
-    @Test
-    void saiPuk() {
+    void sai5LanThiKhoaPinChoAdminKhoiPhuc() {
         DichVuThe dv = moi();
         dv.phatHanh("EV000001");
-        LoiThe e = loi(() -> dv.moKhoaPin("000000000000", "777777"));
-        assertEquals(401, e.http);
-        assertEquals(9, e.conLai);
-        assertTrue(e.getMessage().contains("PUK"), e.getMessage());
+        for (int i = 4; i >= 0; i--) assertEquals(i, loi(() -> dv.xacThucPin("000000")).conLai);
+        LoiThe e = loi(() -> dv.xacThucPin("111111"));
+        assertEquals(403, e.http);
+        assertEquals("6983", e.sw);
+        assertTrue(e.getMessage().contains("admin"), e.getMessage());
     }
 
     @Test

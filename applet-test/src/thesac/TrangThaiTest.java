@@ -17,7 +17,7 @@ class TrangThaiTest {
     void sauPhatHanh() { // 1.2
         TheGia the = DuLieuMau.theDaPhatHanh();
         assertEquals(0x9000, the.gui(0x01, null, 25));
-        assertEquals("01050A00" + "4556303030303031" + "00" + "00000000" + "0000000000000000",
+        assertEquals("01050000" + "4556303030303031" + "00" + "00000000" + "0000000000000000",
             TheGia.hex(the.duLieu()));
     }
 

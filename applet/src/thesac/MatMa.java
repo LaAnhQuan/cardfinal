@@ -13,21 +13,41 @@ public class MatMa
 	byte[] ram;
 
 	private MessageDigest sha;
-	private AESKey khoaTam;      // khoa AES tam (KPIN, KPUK), nam trong RAM
+	private AESKey khoaTam;      // khoa AES tam (khoa tu PIN), nam trong RAM
 	private Cipher aesEcb;
 	private Cipher rsaNoPad;     // ky: tu ghep dem PKCS#1 v1.5 (JCIDE khong co ALG_RSA_SHA_256_PKCS1)
+	private Cipher rsaPkcs1;     // khoi phuc: ma K bang khoa server, giai K bang khoa rieng cua the
 	private RandomData ngauNhien;
 	private KeyPair khoaThe;     // cap khoa RSA-1024 cua the
 	private RSAPublicKey khoaServer;
 
+	// ===== PBKDF2-HMAC-SHA256 (RFC 8018), dan xuat khoa boc K tu PIN =====
+	// So vong lap. Moi vong = 1 HMAC = 2 lan SHA-256. Chon theo thoi gian mo the chap nhan duoc
+	// (xem docs/luong-code.md muc 17). Doi so nay thi moi the cu phai phat hanh lai.
+	static final short SO_VONG = 1000;
+	private static final byte IPAD = (byte) 0x36;
+	private static final byte OPAD = (byte) 0x5C;
+	private static final short KHOI_SHA = 64;   // do dai khoi cua SHA-256
+	private static final short DAI_BAM = 32;    // do dai ket qua SHA-256
+	// Vung RAM rieng cho PBKDF2 (192 byte, tu xoa khi bo chon applet):
+	// [0..64) khoi PIN xor ipad | [64..128) khoi PIN xor opad | [128..160) U (vong hien tai) | [160..192) bam trong
+	private static final short VT_IPAD = 0;
+	private static final short VT_OPAD = 64;
+	private static final short VT_U    = 128;
+	private static final short VT_TRONG = 160;
+	private static final byte[] SO_KHOI_1 = { 0, 0, 0, 1 }; // INT(1): chi can 1 khoi vi khoa 16 byte < 32
+	private byte[] kdf;
+
 	MatMa()
 	{
 		ram = JCSystem.makeTransientByteArray((short) 128, JCSystem.CLEAR_ON_DESELECT);
+		kdf = JCSystem.makeTransientByteArray((short) 192, JCSystem.CLEAR_ON_DESELECT);
 		sha = MessageDigest.getInstance(MessageDigest.ALG_SHA_256, false);
 		khoaTam = (AESKey) KeyBuilder.buildKey(KeyBuilder.TYPE_AES_TRANSIENT_DESELECT,
 			KeyBuilder.LENGTH_AES_128, false);
 		aesEcb = Cipher.getInstance(Cipher.ALG_AES_BLOCK_128_ECB_NOPAD, false);
 		rsaNoPad = Cipher.getInstance(Cipher.ALG_RSA_NOPAD, false);
+		rsaPkcs1 = Cipher.getInstance(Cipher.ALG_RSA_PKCS1, false);
 		ngauNhien = RandomData.getInstance(RandomData.ALG_SECURE_RANDOM);
 		khoaThe = new KeyPair(KeyPair.ALG_RSA, KeyBuilder.LENGTH_RSA_1024);
 		khoaServer = (RSAPublicKey) KeyBuilder.buildKey(KeyBuilder.TYPE_RSA_PUBLIC,
@@ -44,7 +64,7 @@ public class MatMa
 	static final short VT_SALT_MOI = 80; // salt moi khi doi PIN, 16 byte
 	static final short VT_HOP_MOI  = 96; // hop moi khi doi PIN, 16 byte
 
-	// hop = AES-ECB(16 byte dau SHA-256(biMat | salt), K). K nam o ram[64..80).
+	// hop = AES-ECB(khoa tu PIN, K), khoa tu PIN = PBKDF2-HMAC-SHA256(PIN, salt). K nam o ram[64..80).
 	void bocK(byte[] biMat, short vtBiMat, short daiBiMat,
 		byte[] salt, short vtSalt, byte[] hop, short vtHop)
 	{
@@ -63,15 +83,55 @@ public class MatMa
 		khoaTam.clearKey();
 	}
 
-	// khoaTam = 16 byte dau SHA-256(biMat | salt). Xoa ram[0..64) sau khi dung.
+	// khoaTam = PBKDF2-HMAC-SHA256(PIN, salt, SO_VONG, 16 byte). Xoa ram[0..64) sau khi dung, giu K.
 	private void datKhoaTam(byte[] biMat, short vtBiMat, short daiBiMat, byte[] salt, short vtSalt)
 	{
-		Util.arrayCopyNonAtomic(biMat, vtBiMat, ram, (short) 0, daiBiMat);
-		Util.arrayCopyNonAtomic(salt, vtSalt, ram, daiBiMat, (short) 16);
-		sha.reset();
-		sha.doFinal(ram, (short) 0, (short) (daiBiMat + 16), ram, (short) 32);
+		danXuatKhoa(biMat, vtBiMat, daiBiMat, salt, vtSalt, ram, (short) 32);
 		khoaTam.setKey(ram, (short) 32);
 		Util.arrayFillNonAtomic(ram, (short) 0, (short) 64, (byte) 0); // xoa bi mat, giu K
+	}
+
+	// PBKDF2-HMAC-SHA256 voi do dai khoa 16 byte (mot khoi):
+	//   U1 = HMAC(PIN, salt | 00000001),  Ui = HMAC(PIN, U(i-1)),  T = U1 xor U2 xor ... xor U(SO_VONG)
+	// Ghi 32 byte T vao ra[vtRa..+32); khoa AES-128 la 16 byte dau. PIN (<= 64 byte) dung lam khoa HMAC.
+	// 'ra' khong duoc la kdf. 'salt' khong duoc nam trong ra[vtRa..+32).
+	void danXuatKhoa(byte[] biMat, short vtBiMat, short daiBiMat, byte[] salt, short vtSalt,
+		byte[] ra, short vtRa)
+	{
+		// Khoi khoa HMAC: PIN bu 0 cho du 64 byte, roi xor ipad / opad (tinh mot lan, dung cho moi vong)
+		Util.arrayFillNonAtomic(kdf, VT_IPAD, KHOI_SHA, IPAD);
+		Util.arrayFillNonAtomic(kdf, VT_OPAD, KHOI_SHA, OPAD);
+		for (short i = 0; i < daiBiMat; i++) {
+			byte b = biMat[(short) (vtBiMat + i)];
+			kdf[(short) (VT_IPAD + i)] ^= b;
+			kdf[(short) (VT_OPAD + i)] ^= b;
+		}
+
+		// Vong 1: U1 = HMAC(PIN, salt | 00000001)
+		sha.reset();
+		sha.update(kdf, VT_IPAD, KHOI_SHA);
+		sha.update(salt, vtSalt, (short) 16);
+		sha.doFinal(SO_KHOI_1, (short) 0, (short) 4, kdf, VT_TRONG);
+		hmacNgoai();
+		Util.arrayCopyNonAtomic(kdf, VT_U, ra, vtRa, DAI_BAM);            // T = U1
+
+		// Vong 2..SO_VONG: Ui = HMAC(PIN, U(i-1)); T ^= Ui
+		for (short v = 1; v < SO_VONG; v++) {
+			sha.reset();
+			sha.update(kdf, VT_IPAD, KHOI_SHA);
+			sha.doFinal(kdf, VT_U, DAI_BAM, kdf, VT_TRONG);
+			hmacNgoai();
+			for (short i = 0; i < DAI_BAM; i++) ra[(short) (vtRa + i)] ^= kdf[(short) (VT_U + i)];
+		}
+		Util.arrayFillNonAtomic(kdf, (short) 0, (short) 192, (byte) 0);    // xoa PIN va ket qua trung gian
+	}
+
+	// Nua ngoai cua HMAC: U = SHA-256(PIN xor opad | bam trong)
+	private void hmacNgoai()
+	{
+		sha.reset();
+		sha.update(kdf, VT_OPAD, KHOI_SHA);
+		sha.doFinal(kdf, VT_TRONG, DAI_BAM, kdf, VT_U);
 	}
 
 	void xoaRam()
@@ -133,6 +193,68 @@ public class MatMa
 			if (e.getReason() != CryptoException.ILLEGAL_USE) throw e;
 			rsaNoPad.doFinal(em, (short) (vtEm + 1), (short) (Ma.DAI_KHOA_RSA - 1), ra, vtRa);
 		}
+	}
+
+	// ===== Dot 2: khoi phuc master key K khi quen PIN =====
+
+	private static final byte[] NHAN_KHOI_PHUC = { 'E', 'V', 'R', '1' };
+
+	// Ban du phong = RSA-PKCS1(khoa cong khai server, K). K dang o ram[64..80). Ghi 128 byte vao ra[vt..).
+	// Chi server (giu khoa rieng) mo duoc; ban nay nam tren the, khong luu o CSDL.
+	void maDuPhong(byte[] ra, short vt)
+	{
+		rsaPkcs1.init(khoaServer, Cipher.MODE_ENCRYPT);
+		rsaPkcs1.doFinal(ram, VT_K, (short) 16, ra, vt);
+	}
+
+	// Kiem chu ky server (SHA256withRSA) tren "EVR1" | ma the 8 | nonce 16 | K ma bang khoa the 128.
+	// Dung ram[0..128) lam EM mong doi va kdf[0..128) lam ket qua RSA; xoa ca hai truoc khi tra.
+	boolean kiemChuKyServer(byte[] maThe, byte[] tam, short vtNonce, short vtKhoaMoi, byte[] chuKy, short vtChuKy)
+	{
+		sha.reset();
+		sha.update(NHAN_KHOI_PHUC, (short) 0, (short) 4);
+		sha.update(maThe, (short) 0, Ma.DAI_MA_THE);
+		sha.update(tam, vtNonce, Ma.DAI_NONCE);
+		sha.doFinal(tam, vtKhoaMoi, Ma.DAI_KHOA_RSA, ram, (short) 96);
+		// EM = 00 01 FF..FF(74) 00 | DigestInfo 19 | bam 32 (bam da o ram[96..128))
+		ram[0] = 0;
+		ram[1] = 1;
+		Util.arrayFillNonAtomic(ram, (short) 2, (short) 74, (byte) 0xFF);
+		ram[76] = 0;
+		Util.arrayCopyNonAtomic(DIGEST_INFO, (short) 0, ram, (short) 77, (short) 19);
+
+		// chu ky ^ 65537 mod n. The that: MODE_ENCRYPT nhan du 128 byte.
+		// jCardSim chi nhan 127 byte o che do ma -> dung MODE_DECRYPT (van la phep mu bang khoa cong khai,
+		// ket qua bo byte 00 dau nen con 127 byte).
+		short dai;
+		try {
+			rsaNoPad.init(khoaServer, Cipher.MODE_ENCRYPT);
+			dai = rsaNoPad.doFinal(chuKy, vtChuKy, Ma.DAI_KHOA_RSA, kdf, (short) 0);
+		} catch (CryptoException e) {
+			if (e.getReason() != CryptoException.ILLEGAL_USE) throw e;
+			rsaNoPad.init(khoaServer, Cipher.MODE_DECRYPT);
+			dai = rsaNoPad.doFinal(chuKy, vtChuKy, Ma.DAI_KHOA_RSA, kdf, (short) 0);
+		}
+		boolean dung = (dai == Ma.DAI_KHOA_RSA || dai == (short) (Ma.DAI_KHOA_RSA - 1))
+			&& Util.arrayCompare(ram, (short) (Ma.DAI_KHOA_RSA - dai), kdf, (short) 0, dai) == 0;
+		Util.arrayFillNonAtomic(kdf, (short) 0, (short) 192, (byte) 0);
+		Util.arrayFillNonAtomic(ram, (short) 0, (short) 128, (byte) 0);
+		return dung;
+	}
+
+	// Giai "K ma bang khoa cong khai cua the" bang khoa rieng cua the -> K vao ram[64..80). Sai do dai -> false.
+	boolean giaiKhoaMoi(byte[] tam, short vt)
+	{
+		rsaPkcs1.init(khoaThe.getPrivate(), Cipher.MODE_DECRYPT);
+		short dai;
+		try {
+			dai = rsaPkcs1.doFinal(tam, vt, Ma.DAI_KHOA_RSA, kdf, (short) 0);
+		} catch (CryptoException e) {
+			return false; // dem PKCS#1 sai
+		}
+		if (dai == 16) Util.arrayCopyNonAtomic(kdf, (short) 0, ram, VT_K, (short) 16);
+		Util.arrayFillNonAtomic(kdf, (short) 0, (short) 192, (byte) 0);
+		return dai == 16;
 	}
 
 	// ===== Moc 2: ma hoa du lieu bang khoa K (AES-CBC tu lam tren ECB) =====

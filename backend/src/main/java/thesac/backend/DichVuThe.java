@@ -10,11 +10,13 @@ import java.util.Map;
 
 /**
  * Cac thao tac tren the, dung APDU cua TheSacApplet (CLA 80).
- * PIN/PUK chi di qua day xuong the, khong ghi log, khong luu.
+ * PIN chi di qua day xuong the, khong ghi log, khong luu.
  */
 final class DichVuThe {
-    static final String[] TEN_TRANG_THAI = {"CHUA_PHAT_HANH", "CHO_DOI_PIN", "HOAT_DONG", "KHOA", "KHOA_HAN"};
-    private static final String THE_KHONG_DUNG = "Thẻ chưa phát hành hoặc đã bị khóa hẳn";
+    static final String[] TEN_TRANG_THAI = {"CHUA_PHAT_HANH", "CHO_DOI_PIN", "HOAT_DONG", "KHOA"};
+    /** PIN mac dinh the tu dat khi phat hanh (hop 16/12: khong sinh ngau nhien, khong co PUK). */
+    static final String PIN_MAC_DINH = "111111";
+    private static final String THE_KHONG_DUNG = "Thẻ chưa phát hành hoặc đã bị khóa";
 
     private final KetNoiThe the;
     private final byte[] modulusServer;
@@ -33,13 +35,12 @@ final class DichVuThe {
     SoKhoaThe soKhoa() { return soKhoa; }
 
     synchronized Map<String, Object> trangThai() {
-        byte[] r = gui(0x01, null, 0x19, "", false);
+        byte[] r = gui(0x01, null, 0x19, "");
         int tt = r[0] & 0xFF;
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("trangThai", tt);
         m.put("tenTrangThai", tt < TEN_TRANG_THAI.length ? TEN_TRANG_THAI[tt] : "?");
         m.put("lanPin", (int) r[1]);
-        m.put("lanPuk", (int) r[2]);
         m.put("maThe", tt == 0 ? null : new String(r, 4, 8, StandardCharsets.US_ASCII));
         // Moc 3 buoc 1
         m.put("hang", (int) r[3]);
@@ -49,52 +50,106 @@ final class DichVuThe {
         return m;
     }
 
-    /** Phat hanh the: sinh PIN tam 6 so va PUK 12 so, chi tra ve MOT lan de in cho khach. */
-    synchronized Map<String, Object> phatHanh(String maThe) {
+    /**
+     * Phat hanh the: gui ma the + khoa server; the tu dat PIN mac dinh 111111 va bat doi o lan dung dau.
+     * Bridge khong sinh PIN, the khong co PUK.
+     */
+    synchronized Map<String, Object> phatHanh(String maThe) { return phatHanh(maThe, null); }
+
+    /**
+     * Dot 2: modulusServerHex = khoa cong khai THAT cua server (web lay tu server GET /api/khoa-server).
+     * The dung no ma ban du phong K de admin khoi phuc khi quen PIN. null: dung khoa tam cua bridge
+     * (the phat hanh nhu vay KHONG khoi phuc duoc).
+     */
+    synchronized Map<String, Object> phatHanh(String maThe, String modulusServerHex) {
         if (maThe == null || !maThe.matches("EV\\d{6}"))
             throw new LoiThe(400, "Mã thẻ phải có dạng EV + 6 chữ số, ví dụ EV000001");
-        String pin = soNgauNhien(6);
-        String puk = soNgauNhien(12);
-        byte[] d = new byte[154];
+        byte[] mod = modulusServer;
+        if (modulusServerHex != null && !modulusServerHex.isBlank()) {
+            try {
+                mod = Hex.tu(modulusServerHex.trim());
+            } catch (IllegalArgumentException e) {
+                mod = new byte[0];
+            }
+            if (mod.length != 128 || (mod[0] & 0x80) == 0)
+                throw new LoiThe(400, "Khóa server phải là modulus RSA-1024 (128 byte hex)");
+        }
+        byte[] d = new byte[136];
         chep(maThe, d, 0);
-        System.arraycopy(modulusServer, 0, d, 8, 128);
-        chep(pin, d, 136);
-        chep(puk, d, 142);
-        gui(0x02, d, -1, "Thẻ này đã được phát hành rồi", false);
+        System.arraycopy(mod, 0, d, 8, 128);
+        gui(0x02, d, -1, "Thẻ này đã được phát hành rồi");
         // Moc 2: ghi nho khoa cong khai cua the de xac thuc the ve sau
-        soKhoa.luu(maThe, gui(0x03, null, 0x80, "Thẻ chưa phát hành", false));
+        soKhoa.luu(maThe, gui(0x03, null, 0x80, "Thẻ chưa phát hành"));
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("maThe", maThe);
-        m.put("pinTam", pin);
-        m.put("puk", puk);
+        m.put("pinMacDinh", PIN_MAC_DINH);
+        m.put("coKhoiPhuc", mod != modulusServer); // phat hanh bang khoa server that -> khoi phuc duoc
         return m;
+    }
+
+    // ---------- Dot 2: admin khoi phuc khi quen PIN ----------
+
+    /** Lay nonce | ban du phong K tu the (khong can PIN) de gui len server. */
+    synchronized Map<String, Object> layDuLieuKhoiPhuc() {
+        byte[] tt = gui(0x01, null, 0x19, "");
+        if (tt[0] == 0) throw new LoiThe(409, "Thẻ chưa phát hành", "6985", null);
+        byte[] d = gui(0x50, null, 0x90, "Thẻ chưa phát hành");
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("maThe", new String(tt, 4, 8, StandardCharsets.US_ASCII));
+        m.put("duLieuThe", Hex.sang(d));
+        return m;
+    }
+
+    /**
+     * Nap K do server tra ve: khoaMoi (K ma bang khoa cong khai cua the) va chuKy server, moi cai 128 byte hex.
+     * The kiem chu ky, boc lai K bang PIN 111111, mo khoa PIN, chuyen sang CHO_DOI_PIN.
+     */
+    synchronized void napKhoaKhoiPhuc(String khoaMoiHex, String chuKyHex) {
+        byte[] khoaMoi = hex128(khoaMoiHex, "khoaMoi");
+        byte[] chuKy = hex128(chuKyHex, "chuKy");
+        String lamLai = "Thẻ chưa sẵn sàng khôi phục (đã rút thẻ?): lấy lại dữ liệu khôi phục rồi làm lại";
+        gui(0x51, 0x0100, khoaMoi, -1, lamLai);
+        try {
+            gui(0x51, 0x0200, chuKy, -1, lamLai);
+        } catch (LoiThe e) {
+            if ("6982".equals(e.sw))
+                throw new LoiThe(409, "Thẻ từ chối: chữ ký server không hợp lệ hoặc không phải cho thẻ này. "
+                    + "Lấy lại dữ liệu khôi phục rồi làm lại", "6982", null);
+            throw e;
+        }
+    }
+
+    private static byte[] hex128(String s, String ten) {
+        byte[] b;
+        try {
+            b = Hex.tu(s == null ? "" : s.trim());
+        } catch (IllegalArgumentException e) {
+            b = new byte[0];
+        }
+        if (b.length != 128) throw new LoiThe(400, ten + " phải là 128 byte dạng hex");
+        return b;
     }
 
     synchronized void xacThucPin(String pin) {
         kiemSo(pin, 6, "PIN");
-        gui(0x10, ascii(pin), -1, THE_KHONG_DUNG, false);
+        gui(0x10, ascii(pin), -1, THE_KHONG_DUNG);
     }
 
     synchronized void doiPin(String pinCu, String pinMoi) {
         kiemSo(pinCu, 6, "PIN cũ");
         kiemSo(pinMoi, 6, "PIN mới");
         if (pinCu.equals(pinMoi)) throw new LoiThe(400, "PIN mới phải khác PIN cũ");
-        gui(0x11, ascii(pinCu + pinMoi), -1, THE_KHONG_DUNG, false);
-    }
-
-    synchronized void moKhoaPin(String puk, String pinMoi) {
-        kiemSo(puk, 12, "PUK");
-        kiemSo(pinMoi, 6, "PIN mới");
-        gui(0x12, ascii(puk + pinMoi), -1, THE_KHONG_DUNG, true);
+        if (pinMoi.equals(PIN_MAC_DINH)) throw new LoiThe(400, "PIN mới không được là PIN mặc định 111111");
+        gui(0x11, ascii(pinCu + pinMoi), -1, THE_KHONG_DUNG);
     }
 
     synchronized Map<String, Object> docHoSo() {
         return HoSo.tuByte(gui(0x20, null, 0x80,
-            "Chưa đọc được hồ sơ: thẻ chưa phát hành hoặc khách chưa đổi PIN tạm", false));
+            "Chưa đọc được hồ sơ: thẻ chưa phát hành hoặc khách chưa đổi PIN tạm"));
     }
 
     synchronized void ghiHoSo(Map<String, String> hoSo) {
-        gui(0x21, HoSo.sangByte(hoSo), -1, THE_KHONG_DUNG, false);
+        gui(0x21, HoSo.sangByte(hoSo), -1, THE_KHONG_DUNG);
     }
 
     static final int DAI_ANH = 8192;
@@ -113,11 +168,11 @@ final class DichVuThe {
         if (a.length > 0 && (a.length < 2 || (a[0] & 0xFF) != 0xFF || (a[1] & 0xFF) != 0xD8))
             throw new LoiThe(400, "Ảnh phải là JPEG");
         if (a.length == 0) {
-            gui(0x22, 0, null, -1, THE_KHONG_DUNG, false);
+            gui(0x22, 0, null, -1, THE_KHONG_DUNG);
             return;
         }
         for (int vt = 0; vt < a.length; vt += GOI_ANH)
-            gui(0x22, vt, Arrays.copyOfRange(a, vt, Math.min(a.length, vt + GOI_ANH)), -1, THE_KHONG_DUNG, false);
+            gui(0x22, vt, Arrays.copyOfRange(a, vt, Math.min(a.length, vt + GOI_ANH)), -1, THE_KHONG_DUNG);
     }
 
     /** Doc anh dai dien, tra ve base64 ("" neu chua co). */
@@ -125,7 +180,7 @@ final class DichVuThe {
         ByteArrayOutputStream ra = new ByteArrayOutputStream();
         for (int vt = 0; vt <= DAI_ANH; vt += GOI_ANH) {
             byte[] goi = gui(0x23, vt, null, GOI_ANH,
-                "Chưa đọc được ảnh: thẻ chưa phát hành hoặc khách chưa đổi PIN tạm", false);
+                "Chưa đọc được ảnh: thẻ chưa phát hành hoặc khách chưa đổi PIN tạm");
             ra.write(goi, 0, goi.length);
             if (goi.length < GOI_ANH) break;
         }
@@ -134,22 +189,22 @@ final class DichVuThe {
 
     synchronized Map<String, Object> khoaCongKhai() {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("modulus", Hex.sang(gui(0x03, null, 0x80, "Thẻ chưa phát hành", false)));
+        m.put("modulus", Hex.sang(gui(0x03, null, 0x80, "Thẻ chưa phát hành")));
         m.put("soMu", "010001");
         return m;
     }
 
     /**
-     * Xac thuc the (moc 2): gui so ngau nhien R, the ky "EVA1" | ma the | R bang khoa rieng,
-     * backend kiem bang khoa cong khai da luu luc phat hanh. Khong can PIN.
+     * Xac thuc the (moc 2, CU): bridge tu sinh R va tu kiem bang khoa giu trong RAM. Chi de chay khi khong
+     * co server; luong chinh tu hop 16/12 la kyThachThuc (server sinh va kiem). Khong can PIN.
      */
     synchronized Map<String, Object> xacThucThe() {
-        byte[] tt = gui(0x01, null, 0x19, "", false);
+        byte[] tt = gui(0x01, null, 0x19, "");
         if (tt[0] == 0) throw new LoiThe(409, "Thẻ chưa phát hành, không xác thực được", "6985", null);
         String maThe = new String(tt, 4, 8, StandardCharsets.US_ASCII);
         byte[] r = new byte[16];
         ngauNhien.nextBytes(r);
-        byte[] chuKy = gui(0x04, r, 0x80, "Thẻ chưa phát hành, không xác thực được", false);
+        byte[] chuKy = gui(0x04, r, 0x80, "Thẻ chưa phát hành, không xác thực được");
 
         Map<String, Object> m = new LinkedHashMap<>();
         byte[] mod = soKhoa.lay(maThe);
@@ -157,6 +212,27 @@ final class DichVuThe {
         m.put("maThe", maThe);
         if (mod == null) m.put("lyDo", "Thẻ chưa đăng ký với hệ thống");
         else if (!(Boolean) m.get("thatThe")) m.put("lyDo", "Chữ ký sai — thẻ giả");
+        return m;
+    }
+
+    /**
+     * Hop 16/12: the ky challenge R do SERVER sinh (bridge chi chuyen R xuong the va tra chu ky len,
+     * khong tu kiem). Server kiem bang khoa cong khai trong MySQL. Khong can PIN.
+     */
+    synchronized Map<String, Object> kyThachThuc(String thachThucHex) {
+        byte[] r;
+        try {
+            r = Hex.tu(thachThucHex == null ? "" : thachThucHex.trim());
+        } catch (IllegalArgumentException e) {
+            r = new byte[0];
+        }
+        if (r.length != 16) throw new LoiThe(400, "thachThuc phải là 16 byte dạng hex", null, null);
+        byte[] tt = gui(0x01, null, 0x19, "");
+        if (tt[0] == 0) throw new LoiThe(409, "Thẻ chưa phát hành, không xác thực được", "6985", null);
+        byte[] chuKy = gui(0x04, r, 0x80, "Thẻ chưa phát hành, không xác thực được");
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("maThe", new String(tt, 4, 8, StandardCharsets.US_ASCII));
+        m.put("chuKy", Hex.sang(chuKy));
         return m;
     }
 
@@ -202,7 +278,7 @@ final class DichVuThe {
 
     /** GET_BALANCE: so du, tong chi, hang. Can PIN. */
     synchronized Map<String, Object> vi() {
-        byte[] r = gui(0x30, null, 9, SAI_TRANG_THAI_VI, false);
+        byte[] r = gui(0x30, null, 9, SAI_TRANG_THAI_VI);
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("soDu", BienNhan.so4(r, 0));
         m.put("tongChi", BienNhan.so4(r, 4));
@@ -254,7 +330,7 @@ final class DichVuThe {
 
     /** GET_SESSION: khong can PIN. */
     synchronized Map<String, Object> phien() {
-        byte[] r = gui(0x42, null, 17, "Thẻ chưa phát hành", false);
+        byte[] r = gui(0x42, null, 17, "Thẻ chưa phát hành");
         Map<String, Object> m = new LinkedHashMap<>();
         boolean co = r[0] != 0;
         m.put("coPhien", co);
@@ -266,7 +342,7 @@ final class DichVuThe {
 
     /** GET_LAST_RECEIPT: khong can PIN. null neu the chua co bien nhan. */
     synchronized Map<String, Object> bienNhanCuoi() {
-        byte[] r = gui(0x43, null, 0xAE, "Thẻ chưa phát hành", false);
+        byte[] r = gui(0x43, null, 0xAE, "Thẻ chưa phát hành");
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("bienNhan", BienNhan.tach(r));
         return m;
@@ -275,7 +351,7 @@ final class DichVuThe {
     /** Gui lenh vi/phien; doi SW rieng cua lenh nay thanh cau bao dung ngu canh. */
     private byte[] guiVi(int ins, byte[] data, int le, Map<Integer, LoiThe> rieng) {
         try {
-            return gui(ins, data, le, SAI_TRANG_THAI_VI, false);
+            return gui(ins, data, le, SAI_TRANG_THAI_VI);
         } catch (LoiThe e) {
             if (e.sw != null) {
                 int sw = Integer.parseInt(e.sw, 16);
@@ -306,6 +382,15 @@ final class DichVuThe {
 
     synchronized void theMoi() { the.theMoi(); }
 
+    String moTa() { return the.moTa(); }
+
+    // Dau doc gia lap nhieu the
+    synchronized java.util.List<Map<String, Object>> danhSachTheGia() { return the.danhSachThe(); }
+
+    synchronized void camTheGia(int so) { the.camThe(so); }
+
+    synchronized void rutTheRa() { the.rutRa(); }
+
     /** Gui APDU tho (de go loi/demo). Tra ve hex phan hoi gom SW. */
     synchronized String guiTho(String hex) {
         byte[] c = Hex.tu(hex);
@@ -316,12 +401,12 @@ final class DichVuThe {
     // ---------- noi bo ----------
 
     /** Gui lenh CLA 80, P1 P2 = 00. le < 0: khong co Le. Tra ve du lieu (bo SW). */
-    private byte[] gui(int ins, byte[] data, int le, String khiSaiTrangThai, boolean laPuk) {
-        return gui(ins, 0, data, le, khiSaiTrangThai, laPuk);
+    private byte[] gui(int ins, byte[] data, int le, String khiSaiTrangThai) {
+        return gui(ins, 0, data, le, khiSaiTrangThai);
     }
 
     /** Gui lenh CLA 80 voi P1P2 (16 bit). */
-    private byte[] gui(int ins, int p1p2, byte[] data, int le, String khiSaiTrangThai, boolean laPuk) {
+    private byte[] gui(int ins, int p1p2, byte[] data, int le, String khiSaiTrangThai) {
         int n = data == null ? 0 : data.length;
         byte[] c = new byte[4 + (n > 0 ? 1 + n : 0) + (le >= 0 ? 1 : 0)];
         c[0] = (byte) 0x80;
@@ -338,16 +423,10 @@ final class DichVuThe {
         byte[] r = the.truyen(c);
         if (r.length < 2) throw new LoiThe(500, "Thẻ trả phản hồi rỗng");
         int sw = (r[r.length - 2] & 0xFF) << 8 | (r[r.length - 1] & 0xFF);
-        if (sw != 0x9000) throw LoiThe.tuSw(sw, khiSaiTrangThai, laPuk);
+        if (sw != 0x9000) throw LoiThe.tuSw(sw, khiSaiTrangThai);
         byte[] kq = new byte[r.length - 2];
         System.arraycopy(r, 0, kq, 0, kq.length);
         return kq;
-    }
-
-    private String soNgauNhien(int n) {
-        StringBuilder s = new StringBuilder();
-        for (int i = 0; i < n; i++) s.append(ngauNhien.nextInt(10));
-        return s.toString();
     }
 
     private static void kiemSo(String s, int n, String ten) {

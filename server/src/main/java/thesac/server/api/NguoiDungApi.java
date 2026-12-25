@@ -22,7 +22,7 @@ class NguoiDungApi {
 
     record YeuCauDangNhap(String tenDangNhap, String matKhau) {}
 
-    record YeuCauTao(String tenDangNhap, String hoTen, String matKhau, String vaiTro) {}
+    record YeuCauTao(String tenDangNhap, String hoTen, String matKhau, String vaiTro, String maThe) {}
 
     @PostMapping("/api/dang-nhap")
     Map<String, Object> dangNhap(@RequestBody YeuCauDangNhap v) {
@@ -41,7 +41,7 @@ class NguoiDungApi {
 
     @PostMapping("/api/nguoi-dung")
     Map<String, Object> tao(@RequestBody YeuCauTao v) {
-        return TraLoi.ok(Map.of("id", dv.tao(v.tenDangNhap(), v.hoTen(), v.matKhau(), v.vaiTro())));
+        return TraLoi.ok(Map.of("id", dv.tao(v.tenDangNhap(), v.hoTen(), v.matKhau(), v.vaiTro(), v.maThe())));
     }
 
     @PostMapping("/api/nguoi-dung/{id}/khoa")
@@ -56,7 +56,7 @@ class NguoiDungApi {
         return TraLoi.ok(null);
     }
 
-    private static MaJwt.NguoiGoi nguoiGoi(HttpServletRequest req) {
+    static MaJwt.NguoiGoi nguoiGoi(HttpServletRequest req) {
         return (MaJwt.NguoiGoi) req.getAttribute(BoLocPhanQuyen.THUOC_TINH);
     }
 }

@@ -15,4 +15,7 @@ public interface TheRepository extends JpaRepository<The, String> {
     /** Chu the cua the (doc ngoai transaction khong vuong LAZY). */
     @Query("select t.chuThe from The t where t.maThe = ?1")
     ChuThe layChuThe(String maThe);
+
+    /** Cac the cua mot chu the. */
+    java.util.List<The> findByChuThe_IdOrderByMaThe(Long chuTheId);
 }

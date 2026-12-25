@@ -5,23 +5,36 @@ import java.util.Arrays;
 /** Du lieu ISSUE mau dung chung cho cac test. */
 final class DuLieuMau {
     static final String MA_THE = "EV000001";
-    static final String PIN_TAM = "123456";
-    static final String PUK = "123456789012";
+    /** PIN mac dinh the tu dat khi phat hanh (khong co PUK). */
+    static final String PIN_TAM = "111111";
     static final String PIN_MOI = "654321";
 
-    /** 154 byte: ma the 8 | modulus server 128 | PIN tam 6 | PUK 12. */
-    static byte[] issue(String maThe, String pin, String puk) {
-        byte[] d = new byte[154];
+    /**
+     * Modulus khoa cong khai server (RSA-1024 that, sinh mot lan cho ca bo test). The dung no de ma ban
+     * du phong K luc ISSUE nen phai la khoa RSA hop le (khoa gia C1C1.. bi thu vien RSA tu choi).
+     */
+    static final byte[] KHOA_SERVER = taoKhoaServer();
+
+    private static byte[] taoKhoaServer() {
+        try {
+            java.security.KeyPairGenerator g = java.security.KeyPairGenerator.getInstance("RSA");
+            g.initialize(1024);
+            byte[] n = ((java.security.interfaces.RSAPublicKey) g.generateKeyPair().getPublic()).getModulus().toByteArray();
+            return Arrays.copyOfRange(n, n.length - 128, n.length);
+        } catch (java.security.GeneralSecurityException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** 136 byte: ma the 8 | modulus server 128. */
+    static byte[] issue(String maThe) {
+        byte[] d = new byte[136];
         System.arraycopy(maThe.getBytes(), 0, d, 0, 8);
-        byte[] mod = new byte[128];
-        Arrays.fill(mod, (byte) 0xC1); // khoa server gia, the khong kiem tra
-        System.arraycopy(mod, 0, d, 8, 128);
-        System.arraycopy(pin.getBytes(), 0, d, 136, 6);
-        System.arraycopy(puk.getBytes(), 0, d, 142, 12);
+        System.arraycopy(KHOA_SERVER, 0, d, 8, 128);
         return d;
     }
 
-    static byte[] issue() { return issue(MA_THE, PIN_TAM, PUK); }
+    static byte[] issue() { return issue(MA_THE); }
 
     /** The moi da phat hanh voi du lieu mau. */
     static TheGia theDaPhatHanh() {

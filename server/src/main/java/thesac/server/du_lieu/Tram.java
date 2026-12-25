@@ -22,6 +22,10 @@ public class Tram {
     @Column(name = "cong_suat_toi_da_w", nullable = false)
     private int congSuatToiDaW;
 
+    /** Admin tam ngung tram: khong tao phien moi. */
+    @Column(name = "hoat_dong", nullable = false)
+    private boolean hoatDong = true;
+
     public Integer getMaTram() { return maTram; }
     public void setMaTram(Integer v) { maTram = v; }
     public String getTen() { return ten; }
@@ -29,5 +33,7 @@ public class Tram {
     public String getLoaiCong() { return loaiCong; }
     public void setLoaiCong(String v) { loaiCong = v; }
     public int getCongSuatToiDaW() { return congSuatToiDaW; }
+    public boolean isHoatDong() { return hoatDong; }
+    public void setHoatDong(boolean v) { hoatDong = v; }
     public void setCongSuatToiDaW(int v) { congSuatToiDaW = v; }
 }

@@ -118,18 +118,4 @@ class HoSoTest {
         the.gui(WRITE, hoSoMau(), -1);
         assertNotEquals(TheGia.hex(lan1), TheGia.hex(boNho(the)));
     }
-
-    @Test
-    void moKhoaBangPukVanDocDuoc() {
-        TheGia the = DuLieuMau.theDaDoiPin();
-        the.gui(WRITE, hoSoMau(), -1);
-        the.camLai();
-        assertEquals(0x9000, the.gui(0x12, PinTest.b(DuLieuMau.PUK + "111222"), -1));
-        assertEquals(0x9000, the.gui(READ, null, 128));
-        assertArrayEquals(hoSoMau(), the.duLieu());
-        the.camLai();
-        the.gui(VERIFY, PinTest.b("111222"), -1);
-        assertEquals(0x9000, the.gui(READ, null, 128));
-        assertArrayEquals(hoSoMau(), the.duLieu());
-    }
 }

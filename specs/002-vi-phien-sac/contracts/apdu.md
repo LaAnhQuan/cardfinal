@@ -34,8 +34,13 @@ Lệnh: `80 32 00 00 10` + `số tiền 4 | mã lệnh 8 | thời điểm 4` + `
 | 6 | Mã lệnh < mã lệnh gần nhất, hoặc mã lệnh = 0, hoặc số tiền = 0 | `6A80` |
 | 7 | Số dư + số tiền > 50.000.000 | `6A84` |
 
-Ghi (một transaction): số dư, counter + 1, mã lệnh gần nhất, biên nhận (loại `01`, mã trạm 0, Wh 0).
-Bước 2: Lc = 144 (thêm chữ ký server 128 byte cuối), thêm kiểm chữ ký sau dòng 4.
+Ghi (một transaction): số dư, counter + 1, mã lệnh gần nhất, biên nhận (loại `01`, mã trạm 0, Wh 0) **và chữ ký
+của thẻ** trên biên nhận đó.
+
+**Ký biên nhận (sau họp 16/12, cả TOPUP và END_SESSION):** thẻ ký 46 byte biên nhận bằng khóa riêng RSA-1024 sinh trên
+thẻ, SHA256withRSA (PKCS#1 v1.5), chữ ký 128 byte ở byte 46..173 của dữ liệu trả về. Thẻ ký trước khi mở transaction
+(vùng tạm `[128..256)` của bộ đệm APDU), rồi chép biên nhận và chữ ký trong cùng transaction, nên biên nhận và chữ ký
+lưu trên thẻ luôn khớp nhau. Server kiểm bằng khóa công khai (GET_PUBKEY) đã đăng ký lúc phát hành.
 
 ## BEGIN_SESSION (`40`)
 
@@ -76,7 +81,7 @@ Lệnh: `80 42 00 00 11`. Không cần PIN. Trả 17 byte: `cờ 1 | mã phiên 
 
 ## GET_LAST_RECEIPT (`43`)
 
-Lệnh: `80 43 00 00 AE`. Không cần PIN. Trả 174 byte: biên nhận 46 + chữ ký 128 (bước 1 toàn 0). Chưa có biên
+Lệnh: `80 43 00 00 AE`. Không cần PIN. Trả 174 byte: biên nhận 46 + chữ ký 128 của thẻ. Chưa có biên
 nhận: toàn 0. Thẻ trắng: `6985`.
 
 ## Bảng trạng thái cho lệnh mới

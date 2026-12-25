@@ -1,0 +1,10 @@
+:host { display: block; }
+.dau-doc { background: #f8fafc; border: 1px dashed var(--vien); border-radius: 10px; padding: 10px 16px; margin-bottom: 16px; }
+.may, .vi-the { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+.vi-the { margin-top: 10px; align-items: center; }
+.nhan { font-size: .8rem; color: var(--chu-phu); margin-right: 4px; align-self: center; }
+label { font-size: .85rem; }
+input { display: block; width: 110px; margin-top: 2px; padding: 4px 8px; }
+.the { background: #e5e7eb; color: #374151; font-family: ui-monospace, Consolas, monospace; font-size: .85rem; }
+.the.dang { background: var(--chinh); color: #fff; opacity: 1; }
+.goi-y { font-size: .8rem; color: var(--chu-phu); margin: 6px 0 0; }

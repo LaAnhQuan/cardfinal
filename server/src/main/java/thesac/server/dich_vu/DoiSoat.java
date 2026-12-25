@@ -28,7 +28,8 @@ import thesac.server.du_lieu.TrangThaiPhien;
  * Nhan bien nhan the gui len va doi soat (TK buoc 1 muc 8.5), trong mot transaction:
  * 1. tach 46 byte; 2. trung (ma the, counter): dung byte → DA_NHAN, khac → CAN_XEM khong tinh;
  * 3. luu, kiem lenh/phien; 4. counter moi hon thi cap nhat so du, tong chi, hang; 5. lenh DA_NAP / phien KET_THUC.
- * Buoc 2 (sau nay) chen "kiem chu ky → NGHI_NGO" giua buoc 1 va 2.
+ * 1b (sau hop 16/12). Kiem chu ky cua THE (SHA256withRSA tren 46 byte) bang khoa cong khai luu luc dang ky the.
+ *     Thieu hoac sai chu ky: KHONG ghi nhan (khong luu, khong doi so du), tra CAN_XEM va ghi nhat ky CANH_BAO.
  */
 @Service
 public class DoiSoat {
@@ -37,6 +38,7 @@ public class DoiSoat {
     static final int LOAI_NAP = 1;
     static final int LOAI_SAC = 2;
     private static final int DAI_GHI_CHU = 255;
+    private static final String[] TEN_HANG = { "Standard", "Silver", "Gold" };
 
     /** Cac truong cua bien nhan 46 byte (data-model.md muc 2), so khong dau. */
     record DuLieuBienNhan(int phienBan, int loai, String maThe, long counter, long maThamChieu, long maTram,
@@ -46,9 +48,11 @@ public class DoiSoat {
     private final BienNhanRepository bienNhanRepo;
     private final LenhNapRepository lenhRepo;
     private final PhienSacRepository phienRepo;
+    private final DichVuNhatKy nhatKy;
 
     public DoiSoat(DichVuThe dvThe, BienNhanRepository bienNhanRepo, LenhNapRepository lenhRepo,
-                   PhienSacRepository phienRepo) {
+                   PhienSacRepository phienRepo, DichVuNhatKy nhatKy) {
+        this.nhatKy = nhatKy;
         this.phienRepo = phienRepo;
         this.dvThe = dvThe;
         this.bienNhanRepo = bienNhanRepo;
@@ -67,6 +71,15 @@ public class DoiSoat {
         if (b.counter() == 0) throw LoiNghiepVu.saiDuLieu("Counter trên biên nhận phải lớn hơn 0");
         if (b.maTram() > Integer.MAX_VALUE) throw LoiNghiepVu.saiDuLieu("Mã trạm trên biên nhận không hợp lệ");
         The the = dvThe.layTheDeSua(b.maThe());
+
+        // 1b. Chu ky cua the: bien nhan gia / bi sua thi khong ghi nhan
+        byte[] ck = chuKy(du);
+        if (ck == null || !DichVuXacThucThe.kiemChuKy(the.getKhoaCongKhai(), goc, ck)) {
+            String ly = ck == null ? "Biên nhận không có chữ ký của thẻ" : "Chữ ký biên nhận sai (biên nhận giả hoặc bị sửa)";
+            nhatKy.ghi(DichVuNhatKy.CANH_BAO, b.maThe(), ly + ", counter " + b.counter() + ", số tiền " + b.soTien()
+                + ": không ghi nhận");
+            return traLoi(KetQuaDoiSoat.CAN_XEM, ly + ": không ghi nhận", the);
+        }
 
         // 2. Trung (ma the, counter)
         Optional<BienNhan> daCo = bienNhanRepo.findByMaTheAndCounter(b.maThe(), b.counter());
@@ -97,7 +110,11 @@ public class DoiSoat {
             the.setSoDu(b.soDuSau());
             the.setTongChi(b.tongChiSau());
             the.setCounterCuoi(b.counter());
+            int hangCu = the.getHang();
             the.setHang(Math.max(the.getHang(), DichVuThe.hangTheoTongChi(b.tongChiSau())));
+            if (the.getHang() > hangCu)
+                nhatKy.ghi(DichVuNhatKy.NANG_HANG, b.maThe(), "Nâng hạng " + TEN_HANG[hangCu] + " → "
+                    + TEN_HANG[the.getHang()] + " (tổng chi " + b.tongChiSau() + " đ)");
         } else {
             ghiChu.add("Đến muộn (counter " + b.counter() + " nhỏ hơn " + the.getCounterCuoi()
                 + " đã nhận), không ghi đè số dư");
@@ -122,6 +139,10 @@ public class DoiSoat {
         d.setGhiChu(ghi);
         d.setNhanLuc(LocalDateTime.now());
         bienNhanRepo.save(d);
+        nhatKy.ghi(b.loai() == LOAI_NAP ? DichVuNhatKy.NAP : DichVuNhatKy.SAC, b.maThe(),
+            (b.loai() == LOAI_NAP ? "Nạp " + b.soTien() + " đ (lệnh #" : "Sạc " + b.wh() + " Wh, trừ " + b.soTien()
+                + " đ (phiên #") + b.maThamChieu() + "), số dư sau " + b.soDuSau() + " đ, counter " + b.counter()
+                + ", chữ ký thẻ hợp lệ" + (canXem ? ", CẦN XEM: " + ghi : ""));
         return traLoi(kq, ghi, the);
     }
 
@@ -206,7 +227,7 @@ public class DoiSoat {
             tongChiSau, thoiDiem);
     }
 
-    /** 128 byte chu ky; buoc 1 toan 0 (hoac khong gui) thi luu NULL, chua kiem. */
+    /** 128 byte chu ky; toan 0 hoac khong gui -> null (bi tu choi o buoc 1b). */
     private static byte[] chuKy(byte[] du) {
         if (du.length == DAI_BIEN_NHAN) return null;
         byte[] ck = Arrays.copyOfRange(du, DAI_BIEN_NHAN, DAI_BIEN_NHAN + DAI_CHU_KY);

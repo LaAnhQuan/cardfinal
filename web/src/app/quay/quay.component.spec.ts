@@ -16,27 +16,44 @@ export function serverGia() {
     taoLenhNap: Promise.resolve('7'),
     huyLenhNap: Promise.resolve(),
     guiBienNhan: Promise.resolve({ ketQua: 'HOP_LE' as const, ghiChu: null, soDuServer: 500000 }),
+    taoThachThuc: Promise.resolve({ maThachThuc: '3', thachThuc: '00112233445566778899AABBCCDDEEFF', hanGiay: 60 }),
+    kiemChuKyThe: Promise.resolve({ thatThe: true, maThe: 'EV000001', trangThai: 'HOAT_DONG' }),
+    khoaServer: Promise.resolve('C1'.repeat(128)),
+    taoKhoiPhuc: Promise.resolve(YC),
+    dsKhoiPhuc: Promise.resolve([{ ...YC, trangThai: 'DA_DUYET' as const, nguoiDuyet: 'admin2' }]),
+    thucHienKhoiPhuc: Promise.resolve({ maThe: 'EV000001', khoaMoi: 'AA'.repeat(128), chuKy: 'BB'.repeat(128) }),
+    hoanTatKhoiPhuc: Promise.resolve({ ...YC, trangThai: 'DA_XONG' as const }),
   });
 }
+
+const YC = {
+  id: '9', maThe: 'EV000001', lyDo: 'Quên PIN', trangThai: 'CHO_DUYET' as const, nguoiTao: 'nv1', taoLuc: '2026-12-25T10:00',
+  nguoiDuyet: null, duyetLuc: null, ghiChuDuyet: null, nguoiThucHien: null, soLanThucHien: 0, xongLuc: null,
+};
 
 /** The gia: TheService gia lap, khong goi HTTP. */
 function theGia(tt: Partial<TrangThaiThe> = {}) {
   const trangThai: TrangThaiThe = {
-    trangThai: 0, tenTrangThai: 'CHUA_PHAT_HANH', lanPin: 0, lanPuk: 0, maThe: null, cheDo: 'jCardSim', ...tt,
+    trangThai: 0, tenTrangThai: 'CHUA_PHAT_HANH', lanPin: 0, maThe: null, cheDo: 'jCardSim', ...tt,
   };
   return jasmine.createSpyObj<TheService>('TheService', {
     trangThai: Promise.resolve(trangThai),
-    phatHanh: Promise.resolve({ maThe: 'EV000001', pinTam: '709742', puk: '031457198606' }),
+    phatHanh: Promise.resolve({ maThe: 'EV000001', pinMacDinh: '111111' }),
     xacThucPin: Promise.resolve(),
     doiPin: Promise.resolve(),
-    moKhoaPin: Promise.resolve(),
     docHoSo: Promise.resolve({ hoTen: 'Nguyễn Văn Á', soDienThoai: '', bienSo: '', loaiXe: '', congSac: '' }),
     ghiHoSo: Promise.resolve(),
     rutThe: Promise.resolve(),
+    theGia: Promise.resolve({ the: [{ so: 1, maThe: 'EV000001', dangCam: true }], cheDo: 'jCardSim' }),
+    camTheGia: Promise.resolve(),
+    rutTheRa: Promise.resolve(),
     theMoi: Promise.resolve(),
     docAnh: Promise.resolve('/9j/BB=='),
     ghiAnh: Promise.resolve(),
     xacThucThe: Promise.resolve({ thatThe: true, maThe: 'EV000001' }),
+    kyThachThuc: Promise.resolve({ maThe: 'EV000001', chuKy: 'AB'.repeat(128) }),
+    layDuLieuKhoiPhuc: Promise.resolve({ maThe: 'EV000001', duLieuThe: 'CD'.repeat(144) }),
+    napKhoaKhoiPhuc: Promise.resolve(),
     khoaCongKhai: Promise.resolve('C1C1'),
     vi: Promise.resolve({ soDu: 0, tongChi: 0, hang: 0 }),
     nap: Promise.resolve(BN_NAP),
@@ -68,18 +85,30 @@ describe('QuayComponent', () => {
     expect(f.nativeElement.querySelector('[data-test=xac-thuc]')).toBeNull();
   });
 
-  it('phat hanh xong hien PIN tam va PUK', async () => {
+  it('phat hanh xong hien PIN mac dinh 111111, khong co PUK', async () => {
     const the = theGia();
-    const f = await tao(the);
+    const server = serverGia();
+    const f = await tao(the, server);
     await f.componentInstance.phatHanh();
     f.detectChanges();
-    expect(the.phatHanh).toHaveBeenCalledWith('EV000001');
-    expect(chu(f)).toContain('709742');
-    expect(chu(f)).toContain('031457198606');
+    expect(server.khoaServer).toHaveBeenCalled();
+    expect(the.phatHanh).toHaveBeenCalledWith('EV000001', 'C1'.repeat(128)); // khoa server that cho ban du phong
+    expect(chu(f)).toContain('111111');
+    expect(chu(f)).toContain('bắt buộc đổi PIN');
+    expect(chu(f)).not.toContain('PUK (');
+  });
+
+  it('doi PIN: khong cho dat lai PIN mac dinh', async () => {
+    const the = theGia({ trangThai: 1, tenTrangThai: 'CHO_DOI_PIN', lanPin: 5, maThe: 'EV000001' });
+    const f = await tao(the);
+    Object.assign(f.componentInstance, { pinCu: '111111', pinMoi: '111111', pinMoi2: '111111' });
+    await f.componentInstance.doiPin();
+    expect(the.doiPin).not.toHaveBeenCalled();
+    expect(f.componentInstance.thongBao()?.noiDung).toContain('PIN mặc định');
   });
 
   it('sai PIN hien so lan con lai', async () => {
-    const the = theGia({ trangThai: 1, tenTrangThai: 'CHO_DOI_PIN', lanPin: 5, lanPuk: 10, maThe: 'EV000001' });
+    const the = theGia({ trangThai: 1, tenTrangThai: 'CHO_DOI_PIN', lanPin: 5, maThe: 'EV000001' });
     the.xacThucPin.and.returnValue(Promise.reject(new LoiBridge('Sai PIN, còn 4 lần', '63C4', 4, 401)));
     const f = await tao(the);
     f.componentInstance.pin = '000000';
@@ -90,7 +119,7 @@ describe('QuayComponent', () => {
   });
 
   it('doi PIN: hai lan nhap khong khop thi khong gui xuong the', async () => {
-    const the = theGia({ trangThai: 1, tenTrangThai: 'CHO_DOI_PIN', lanPin: 5, lanPuk: 10, maThe: 'EV000001' });
+    const the = theGia({ trangThai: 1, tenTrangThai: 'CHO_DOI_PIN', lanPin: 5, maThe: 'EV000001' });
     const f = await tao(the);
     Object.assign(f.componentInstance, { pinCu: '123456', pinMoi: '654321', pinMoi2: '111111' });
     await f.componentInstance.doiPin();
@@ -106,7 +135,7 @@ describe('QuayComponent', () => {
   });
 
   it('ghi ho so ghi ca anh', async () => {
-    const the = theGia({ trangThai: 2, tenTrangThai: 'HOAT_DONG', lanPin: 5, lanPuk: 10, maThe: 'EV000001' });
+    const the = theGia({ trangThai: 2, tenTrangThai: 'HOAT_DONG', lanPin: 5, maThe: 'EV000001' });
     const f = await tao(the);
     f.componentInstance.anh.set('/9j/AA==');
     await f.componentInstance.ghiHoSo();
@@ -115,7 +144,7 @@ describe('QuayComponent', () => {
   });
 
   it('doc ho so hien anh tu the', async () => {
-    const the = theGia({ trangThai: 2, tenTrangThai: 'HOAT_DONG', lanPin: 5, lanPuk: 10, maThe: 'EV000001' });
+    const the = theGia({ trangThai: 2, tenTrangThai: 'HOAT_DONG', lanPin: 5, maThe: 'EV000001' });
     const f = await tao(the);
     await f.componentInstance.docHoSo();
     f.detectChanges();
@@ -146,7 +175,7 @@ describe('QuayComponent', () => {
   });
 
   it('rut the thi mat xac thuc', async () => {
-    const the = theGia({ trangThai: 2, tenTrangThai: 'HOAT_DONG', lanPin: 5, lanPuk: 10, maThe: 'EV000001' });
+    const the = theGia({ trangThai: 2, tenTrangThai: 'HOAT_DONG', lanPin: 5, maThe: 'EV000001' });
     const f = await tao(the);
     f.componentInstance.pin = '654321';
     await f.componentInstance.xacThuc();
@@ -155,23 +184,90 @@ describe('QuayComponent', () => {
     expect(f.componentInstance.daXacThuc()).toBeFalse();
   });
 
-  it('xac thuc the that: hien Thẻ thật', async () => {
-    const the = theGia({ trangThai: 2, tenTrangThai: 'HOAT_DONG', lanPin: 5, lanPuk: 10, maThe: 'EV000001' });
-    const f = await tao(the);
-    await f.componentInstance.xacThucThe();
+  it('cam the da phat hanh: tu xac thuc the voi server (challenge-response), hien Thẻ thật', async () => {
+    const the = theGia({ trangThai: 2, tenTrangThai: 'HOAT_DONG', lanPin: 5, maThe: 'EV000001' });
+    const server = serverGia();
+    const f = await tao(the, server);
     f.detectChanges();
-    expect(the.xacThucThe).toHaveBeenCalled();
+    expect(server.taoThachThuc).toHaveBeenCalledWith('EV000001');
+    expect(the.kyThachThuc).toHaveBeenCalledWith('00112233445566778899AABBCCDDEEFF');
+    expect(server.kiemChuKyThe).toHaveBeenCalledWith('3', 'AB'.repeat(128));
+    expect(the.xacThucThe).not.toHaveBeenCalled(); // khong dung luong cu (bridge tu kiem)
     expect(chu(f)).toContain('Thẻ thật');
   });
 
-  it('xac thuc the gia: hien ly do', async () => {
-    const the = theGia({ trangThai: 2, tenTrangThai: 'HOAT_DONG', lanPin: 5, lanPuk: 10, maThe: 'EV000001' });
-    the.xacThucThe.and.returnValue(Promise.resolve({ thatThe: false, maThe: 'EV000001', lyDo: 'Chữ ký sai — thẻ giả' }));
-    const f = await tao(the);
+  it('the trang: khong xac thuc the', async () => {
+    const server = serverGia();
+    await tao(theGia(), server);
+    expect(server.taoThachThuc).not.toHaveBeenCalled();
+  });
+
+  it('xac thuc the gia: hien ly do tu server', async () => {
+    const the = theGia({ trangThai: 2, tenTrangThai: 'HOAT_DONG', lanPin: 5, maThe: 'EV000001' });
+    const server = serverGia();
+    server.kiemChuKyThe.and.returnValue(Promise.resolve({ thatThe: false, maThe: 'EV000001',
+      lyDo: 'Chữ ký sai: thẻ giả hoặc không phải thẻ EV000001' }));
+    const f = await tao(the, server);
     await f.componentInstance.xacThucThe();
     f.detectChanges();
     expect(chu(f)).toContain('Không xác thực được');
     expect(chu(f)).toContain('thẻ giả');
+  });
+
+  it('the chua dang ky server: bao chua dang ky', async () => {
+    const the = theGia({ trangThai: 2, tenTrangThai: 'HOAT_DONG', lanPin: 5, maThe: 'EV000001' });
+    const server = serverGia();
+    server.taoThachThuc.and.returnValue(Promise.reject(new LoiServer('Không có thẻ', 404)));
+    const f = await tao(the, server);
+    f.detectChanges();
+    expect(chu(f)).toContain('chưa đăng ký với server');
+  });
+
+  // ---------- Quen PIN: admin khoi phuc ----------
+
+  it('khong lay duoc khoa server thi khong phat hanh', async () => {
+    const the = theGia();
+    const server = serverGia();
+    server.khoaServer.and.returnValue(Promise.reject(new LoiServer('Server chưa có khóa', 503)));
+    const f = await tao(the, server);
+    await f.componentInstance.phatHanh();
+    expect(the.phatHanh).not.toHaveBeenCalled();
+    expect(f.componentInstance.thongBao()?.noiDung).toContain('chưa có khóa');
+  });
+
+  it('tao yeu cau khoi phuc cho the dang cam', async () => {
+    const the = theGia({ trangThai: 2, tenTrangThai: 'HOAT_DONG', lanPin: 0, maThe: 'EV000001' });
+    const server = serverGia();
+    const f = await tao(the, server);
+    f.componentInstance.lyDoKhoiPhuc = 'Quên PIN, đã kiểm CCCD';
+    await f.componentInstance.taoKhoiPhuc();
+    expect(server.taoKhoiPhuc).toHaveBeenCalledWith('EV000001', 'Quên PIN, đã kiểm CCCD');
+    expect(f.componentInstance.thongBao()?.noiDung).toContain('Chờ admin duyệt');
+  });
+
+  it('da duyet: the -> server -> the -> hoan tat, PIN ve 111111', async () => {
+    const the = theGia({ trangThai: 2, tenTrangThai: 'HOAT_DONG', lanPin: 0, maThe: 'EV000001' });
+    const server = serverGia();
+    const f = await tao(the, server);
+    await f.componentInstance.taiKhoiPhuc();
+    f.detectChanges();
+    const nut = f.nativeElement.querySelector('[data-test="khoi-phuc-the"]') as HTMLButtonElement;
+    expect(nut).toBeTruthy();
+    await f.componentInstance.khoiPhucThe(f.componentInstance.dsKhoiPhuc()![0]);
+    expect(server.thucHienKhoiPhuc).toHaveBeenCalledWith('9', 'CD'.repeat(144));
+    expect(the.napKhoaKhoiPhuc).toHaveBeenCalledWith('AA'.repeat(128), 'BB'.repeat(128));
+    expect(server.hoanTatKhoiPhuc).toHaveBeenCalledWith('9');
+    expect(f.componentInstance.thongBao()?.noiDung).toContain('PIN về 111111');
+  });
+
+  it('khoi phuc nham the khac thi dung, khong goi server', async () => {
+    const the = theGia({ trangThai: 2, tenTrangThai: 'HOAT_DONG', lanPin: 0, maThe: 'EV000001' });
+    the.layDuLieuKhoiPhuc.and.returnValue(Promise.resolve({ maThe: 'EV000002', duLieuThe: 'CD'.repeat(144) }));
+    const server = serverGia();
+    const f = await tao(the, server);
+    await f.componentInstance.khoiPhucThe({ ...YC, trangThai: 'DA_DUYET' });
+    expect(server.thucHienKhoiPhuc).not.toHaveBeenCalled();
+    expect(f.componentInstance.thongBao()?.noiDung).toContain('không phải EV000001');
   });
 
   // ---------- Moc 3 buoc 1 ----------

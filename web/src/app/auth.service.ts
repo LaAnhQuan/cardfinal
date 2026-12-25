@@ -4,8 +4,8 @@ import { CanActivateFn, Router } from '@angular/router';
 import { firstValueFrom, tap } from 'rxjs';
 import { SERVER } from './server.service';
 
-/** Vai tro (TK tong muc 10): ADMIN moi thu; NHAN_VIEN quay; TRAM chi phien sac. */
-export type VaiTro = 'ADMIN' | 'NHAN_VIEN' | 'TRAM';
+/** Vai tro (TK tong muc 10): ADMIN moi thu; NHAN_VIEN quay; TRAM chi phien sac; CHU_THE xem the cua minh. */
+export type VaiTro = 'ADMIN' | 'NHAN_VIEN' | 'TRAM' | 'CHU_THE';
 
 export interface NguoiDangNhap {
   token: string;
@@ -17,7 +17,7 @@ export interface NguoiDangNhap {
 const KHOA = 'thesac.dangNhap';
 
 /**
- * Dang nhap server bang tai khoan nhan vien (JWT). Day la mat khau TAI KHOAN may tram/quay,
+ * Dang nhap server bang tai khoan (nhan vien, tram, admin, chu the) — JWT. Day la mat khau TAI KHOAN may tram/quay,
  * khong lien quan PIN/PUK cua the (PIN van chi di trinh duyet -> card-bridge -> the).
  */
 @Injectable({ providedIn: 'root' })
@@ -70,6 +70,7 @@ export class AuthService {
       case 'TRAM': return '/tram';
       case 'ADMIN': return '/admin';
       case 'NHAN_VIEN': return '/quay';
+      case 'CHU_THE': return '/cua-toi';
       default: return '/dang-nhap';
     }
   }

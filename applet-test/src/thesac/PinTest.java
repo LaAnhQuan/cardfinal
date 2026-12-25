@@ -3,15 +3,14 @@ package thesac;
 import static org.junit.jupiter.api.Assertions.*;
 import org.junit.jupiter.api.Test;
 
-/** Moc 1: VERIFY_PIN (10), CHANGE_PIN (11), UNBLOCK_PIN (12). */
+/** VERIFY_PIN (10), CHANGE_PIN (11). Khong co PUK (hop 16/12). */
 class PinTest {
-    static final int VERIFY = 0x10, CHANGE = 0x11, UNBLOCK = 0x12, STATUS = 0x01;
+    static final int VERIFY = 0x10, CHANGE = 0x11, STATUS = 0x01;
 
     static byte[] b(String s) { return s.getBytes(); }
 
     static int trangThai(TheGia the) { the.gui(STATUS, null, 25); return the.duLieu()[0]; }
     static int lanPin(TheGia the) { the.gui(STATUS, null, 25); return the.duLieu()[1]; }
-    static int lanPuk(TheGia the) { the.gui(STATUS, null, 25); return the.duLieu()[2]; }
 
     // ---------- VERIFY_PIN ----------
 
@@ -130,59 +129,17 @@ class PinTest {
     @Test
     void doiPinNhieuLan() {
         TheGia the = DuLieuMau.theDaDoiPin();
-        assertEquals(0x9000, the.gui(CHANGE, b(DuLieuMau.PIN_MOI + "111111"), -1));
+        assertEquals(0x6A80, the.gui(CHANGE, b(DuLieuMau.PIN_MOI + "111111"), -1), "khong quay lai PIN mac dinh");
+        assertEquals(0x9000, the.gui(CHANGE, b(DuLieuMau.PIN_MOI + "222333"), -1));
         the.camLai();
-        assertEquals(0x9000, the.gui(VERIFY, b("111111"), -1));
+        assertEquals(0x9000, the.gui(VERIFY, b("222333"), -1));
     }
 
-    // ---------- UNBLOCK_PIN ----------
+    // ---------- Khong con PUK ----------
 
     @Test
-    void unblockMoKhoaPin() {
+    void khongConLenhMoKhoaBangPuk() { // hop 16/12: the chi co PIN; quen PIN -> admin khoi phuc
         TheGia the = DuLieuMau.theDaDoiPin();
-        for (int i = 0; i < 5; i++) the.gui(VERIFY, b("000000"), -1);
-        assertEquals(0x9000, the.gui(UNBLOCK, b(DuLieuMau.PUK + "777777"), -1));
-        assertEquals(5, lanPin(the));
-        assertEquals(10, lanPuk(the));
-        the.camLai();
-        assertEquals(0x9000, the.gui(VERIFY, b("777777"), -1));
-        assertEquals(Ma.HOAT_DONG, trangThai(the));
-    }
-
-    @Test
-    void unblockOChoDoiPinVanPhaiDoiPin() {
-        TheGia the = DuLieuMau.theDaPhatHanh();
-        assertEquals(0x9000, the.gui(UNBLOCK, b(DuLieuMau.PUK + "777777"), -1));
-        assertEquals(Ma.CHO_DOI_PIN, trangThai(the));
-    }
-
-    @Test
-    void unblockSaiPuk() {
-        TheGia the = DuLieuMau.theDaPhatHanh();
-        assertEquals(0x63C9, the.gui(UNBLOCK, b("000000000000" + "777777"), -1));
-        assertEquals(9, lanPuk(the));
-    }
-
-    @Test
-    void unblockPinMoiSaiKhongTruLanPuk() {
-        TheGia the = DuLieuMau.theDaPhatHanh();
-        assertEquals(0x6A80, the.gui(UNBLOCK, b(DuLieuMau.PUK + "77a777"), -1));
-        assertEquals(10, lanPuk(the));
-    }
-
-    @Test
-    void sai10LanPukThiKhoaHan() {
-        TheGia the = DuLieuMau.theDaPhatHanh();
-        for (int i = 9; i >= 0; i--)
-            assertEquals(0x63C0 | i, the.gui(UNBLOCK, b("000000000000" + "777777"), -1));
-        assertEquals(Ma.KHOA_HAN, trangThai(the));
-        assertEquals(0x6985, the.gui(UNBLOCK, b(DuLieuMau.PUK + "777777"), -1));
-        assertEquals(0x6985, the.gui(VERIFY, b(DuLieuMau.PIN_TAM), -1));
-    }
-
-    @Test
-    void unblockSaiDoDai6700() {
-        TheGia the = DuLieuMau.theDaPhatHanh();
-        assertEquals(0x6700, the.gui(UNBLOCK, b(DuLieuMau.PUK), -1));
+        assertEquals(0x6D00, the.gui(0x12, b("123456789012" + "777777"), -1));
     }
 }

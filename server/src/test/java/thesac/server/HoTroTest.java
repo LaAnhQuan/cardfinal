@@ -59,11 +59,9 @@ abstract class HoTroTest {
         return "EV" + SO_THE.incrementAndGet();
     }
 
-    /** Khoa cong khai mau 128 byte, base64. */
+    /** Khoa cong khai mau (modulus RSA-1024 that, 128 byte, base64): BienNhanMau ky bang khoa rieng tuong ung. */
     protected static String khoaMau() {
-        byte[] k = new byte[128];
-        for (int i = 0; i < k.length; i++) k[i] = (byte) (i + 1);
-        return Base64.getEncoder().encodeToString(k);
+        return Base64.getEncoder().encodeToString(BienNhanMau.modulus());
     }
 
     protected static Map<String, Object> hoSoMau() {

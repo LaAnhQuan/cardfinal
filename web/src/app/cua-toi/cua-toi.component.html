@@ -1,0 +1,82 @@
+@if (thongBao(); as tb) {
+  <div class="thong-bao" [class.loi]="tb.loai === 'loi'" role="status">{{ tb.noiDung }}</div>
+}
+
+@if (hoSo(); as h) {
+  <section data-test="ho-so">
+    <h2>Xin chào, {{ h.hoTen }}</h2>
+    <div class="ho-so">
+      @if (h.soDienThoai) { <span>SĐT: {{ h.soDienThoai }}</span> }
+      @if (h.bienSo) { <span>Biển số: {{ h.bienSo }}</span> }
+      @if (h.loaiXe) { <span>Xe: {{ h.loaiXe }}</span> }
+      @if (h.congSac) { <span>Cổng sạc: {{ h.congSac }}</span> }
+    </div>
+  </section>
+}
+
+<section>
+  <h2>Thẻ của tôi
+    <button type="button" class="phu" (click)="taiLai()" [disabled]="dangTai()">Làm mới</button></h2>
+  <div class="ds-the">
+    @for (t of dsThe(); track t.maThe) {
+      <div class="the" [class.mat]="t.trangThai === 'BAO_MAT'" [attr.data-test]="'the-' + t.maThe">
+        <div class="dong-dau">
+          <b>{{ t.maThe }}</b>
+          <span class="nhan" [class.nhan-mat]="t.trangThai === 'BAO_MAT'">
+            {{ t.trangThai === 'BAO_MAT' ? 'Đã báo mất' : 'Đang dùng' }}</span>
+        </div>
+        <div class="so-du">{{ tien(t.soDu) }}</div>
+        <div>Hạng {{ tenHang[t.hang] }} · giảm {{ t.phanTramGiam }}% · tổng chi {{ tien(t.tongChi) }}</div>
+        <div class="goi-y">Cấp ngày {{ ngay(t.taoLuc) }}</div>
+        @if (t.trangThai === 'HOAT_DONG') {
+          <button type="button" class="nguy-hiem" data-test="bao-mat" (click)="baoMat(t.maThe)">
+            {{ choXacNhan() === t.maThe ? 'Bấm lần nữa để xác nhận báo mất' : 'Báo mất thẻ' }}</button>
+        } @else {
+          <p class="goi-y">Thẻ đã khóa trên hệ thống. Mang giấy tờ ra quầy để mở lại.</p>
+        }
+      </div>
+    } @empty {
+      <p class="goi-y">Chưa có thẻ nào.</p>
+    }
+  </div>
+  <p class="goi-y">Số dư là số server ghi nhận ở lần nạp/sạc gần nhất. Số trên thẻ là chuẩn: nhân viên quầy hoặc
+    trạm sạc đọc được khi bạn cắm thẻ và nhập PIN.</p>
+</section>
+
+<section data-test="lich-su-sac">
+  <h2>Lịch sử sạc</h2>
+  <table>
+    <thead><tr><th>Bắt đầu</th><th>Trạm</th><th>Thẻ</th><th>Điện năng</th><th>Giá</th><th>Số tiền</th><th>Trạng thái</th></tr></thead>
+    <tbody>
+      @for (p of dsPhien(); track p.maPhien) {
+        <tr>
+          <td>{{ ngay(p.taoLuc) }}</td>
+          <td>{{ p.tenTram ?? 'Trạm ' + p.maTram }}</td>
+          <td>{{ p.maThe }}</td>
+          <td>{{ kwh(p.wh) }} kWh</td>
+          <td>{{ tien(p.giaKwh) }}/kWh @if (p.phanTramGiam) { (−{{ p.phanTramGiam }}%) }</td>
+          <td>{{ p.soTien === null ? '—' : tien(p.soTien) }}</td>
+          <td>{{ tenPhien[p.trangThai] }}</td>
+        </tr>
+      } @empty { <tr><td colspan="7">Chưa có phiên sạc.</td></tr> }
+    </tbody>
+  </table>
+</section>
+
+<section data-test="lich-su-nap">
+  <h2>Lịch sử nạp tiền</h2>
+  <table>
+    <thead><tr><th>Thời gian</th><th>Thẻ</th><th>Số tiền</th><th>Hình thức</th><th>Trạng thái</th></tr></thead>
+    <tbody>
+      @for (n of dsNap(); track n.maLenh) {
+        <tr>
+          <td>{{ ngay(n.taoLuc) }}</td>
+          <td>{{ n.maThe }}</td>
+          <td>{{ tien(n.soTien) }}</td>
+          <td>{{ n.hinhThuc === 'QR' ? 'Chuyển khoản QR' : 'Tiền mặt' }}</td>
+          <td>{{ tenNap[n.trangThai] }}</td>
+        </tr>
+      } @empty { <tr><td colspan="5">Chưa có lần nạp nào.</td></tr> }
+    </tbody>
+  </table>
+</section>

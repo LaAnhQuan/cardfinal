@@ -10,7 +10,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 
-/** Tai khoan dang nhap server (nhan vien quay, may tram, admin). Khong lien quan PIN the. */
+/** Tai khoan dang nhap server (nhan vien quay, may tram, admin, chu the). Khong lien quan PIN the. */
 @Entity
 @Table(name = "nguoi_dung")
 public class NguoiDung {
@@ -37,6 +37,10 @@ public class NguoiDung {
     @Column(name = "tao_luc", nullable = false)
     private LocalDateTime taoLuc;
 
+    /** Chi tai khoan CHU_THE: ho so chu the gan voi tai khoan. */
+    @Column(name = "chu_the_id")
+    private Long chuTheId;
+
     public Long getId() { return id; }
     public String getTenDangNhap() { return tenDangNhap; }
     public void setTenDangNhap(String v) { tenDangNhap = v; }
@@ -50,4 +54,6 @@ public class NguoiDung {
     public void setHoatDong(boolean v) { hoatDong = v; }
     public LocalDateTime getTaoLuc() { return taoLuc; }
     public void setTaoLuc(LocalDateTime v) { taoLuc = v; }
+    public Long getChuTheId() { return chuTheId; }
+    public void setChuTheId(Long v) { chuTheId = v; }
 }

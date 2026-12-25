@@ -6,8 +6,6 @@ import { HoSoThe } from './the.service';
 /** Server nghiep vu (server\chay.ps1): Spring Boot + MySQL. */
 export const SERVER = 'http://127.0.0.1:8080/api';
 
-/** Ma tram cua may nay (moc 3 buoc 1: mot tram). */
-export const MA_TRAM = 1;
 /** Moc canh bao so du con lai khi dang sac (web tu cau hinh). */
 export const CANH_BAO_SO_DU = 20_000;
 
@@ -17,6 +15,7 @@ export interface TheServer {
   hang: number;
   counterCuoi: number;
   phienDangMo: string | null;
+  trangThai?: 'HOAT_DONG' | 'BAO_MAT';
 }
 
 export interface Tram {
@@ -55,8 +54,108 @@ export interface NguoiDung {
   id: number;
   tenDangNhap: string;
   hoTen: string;
-  vaiTro: 'ADMIN' | 'NHAN_VIEN' | 'TRAM';
+  vaiTro: 'ADMIN' | 'NHAN_VIEN' | 'TRAM' | 'CHU_THE';
   hoatDong: boolean;
+  chuTheId?: number | null;
+}
+
+// ---- Trang chu the (vai tro CHU_THE) ----
+export interface HoSoCuaToi {
+  hoTen: string;
+  soDienThoai: string | null;
+  bienSo: string | null;
+  loaiXe: string | null;
+  congSac: string | null;
+}
+
+export interface TheCuaToi {
+  maThe: string;
+  trangThai: 'HOAT_DONG' | 'BAO_MAT';
+  soDu: number;
+  tongChi: number;
+  hang: number;
+  phanTramGiam: number;
+  taoLuc: string;
+}
+
+export interface PhienCuaToi {
+  maPhien: string;
+  maThe: string;
+  maTram: number;
+  tenTram: string | null;
+  giaKwh: number;
+  phanTramGiam: number;
+  wh: number;
+  soTien: number | null;
+  trangThai: 'TAO' | 'DANG_SAC' | 'CHO_BIEN_NHAN' | 'KET_THUC' | 'HUY';
+  taoLuc: string;
+  ketThucLuc: string | null;
+}
+
+export interface NapCuaToi {
+  maLenh: string;
+  maThe: string;
+  soTien: number;
+  hinhThuc: 'TIEN_MAT' | 'QR';
+  trangThai: 'TAO' | 'DA_NAP' | 'HUY';
+  taoLuc: string;
+}
+
+export interface TramQuanTri {
+  maTram: number;
+  ten: string;
+  loaiCong: string;
+  congSuatToiDaW: number;
+  hoatDong: boolean;
+  giaKwh: number | null;
+}
+
+export interface MucGia {
+  id: string;
+  loaiCong: string;
+  giaKwh: number;
+  hieuLucTu: string;
+  dangApDung: boolean;
+}
+
+export interface TheDen {
+  maThe: string;
+  hoTen: string;
+  trangThai: 'BAO_MAT' | 'KHOA';
+  lyDo: string;
+  soDu: number;
+}
+
+export interface DongThongKe {
+  soPhien: number;
+  doanhThu: number;
+  sanLuongWh: number;
+}
+
+export interface ThongKe extends DongThongKe {
+  tu: string;
+  den: string;
+  soLanNap: number;
+  tienNap: number;
+  theMoi: number;
+  theoNgay: (DongThongKe & { ngay: string })[];
+  theoTram: (DongThongKe & { maTram: number; ten: string })[];
+}
+
+export interface DongNhatKy {
+  id: string;
+  luc: string;
+  loai: string;
+  maThe: string | null;
+  nguoi: string;
+  noiDung: string;
+}
+
+export interface KetQuaKiemNhatKy {
+  hopLe: boolean;
+  soDong: number;
+  dongSai?: string;
+  lyDo?: string;
 }
 
 export interface TheTomTat {
@@ -83,6 +182,53 @@ export interface BienNhanServer {
 }
 
 /** Loi tra ve tu server: cau bao tieng Viet va ma HTTP. */
+/** Hop 16/12: challenge do server sinh (R 16 byte hex, dung mot lan, het han sau hanGiay). */
+export interface ThachThuc {
+  maThachThuc: string;
+  thachThuc: string;
+  hanGiay: number;
+}
+
+export interface KetQuaKiemThe {
+  thatThe: boolean;
+  maThe: string;
+  trangThai?: string;
+  lyDo?: string;
+}
+
+/**
+ * Xac thuc THE bang challenge-response (hop 16/12):
+ * 1. server sinh R  2. bridge chuyen R xuong the, the ky bang khoa rieng  3. server kiem bang khoa cong khai trong MySQL.
+ * kyThachThuc = TheService.kyThachThuc (truyen vao de server.service khong phu thuoc bridge).
+ */
+export async function xacThucTheQuaServer(server: ServerService, maThe: string,
+    kyThachThuc: (r: string) => Promise<{ maThe: string; chuKy: string }>): Promise<KetQuaKiemThe> {
+  const tt = await server.taoThachThuc(maThe);
+  const ky = await kyThachThuc(tt.thachThuc);
+  if (ky.maThe !== maThe) return { thatThe: false, maThe, lyDo: 'Thẻ trên đầu đọc đã đổi' };
+  return server.kiemChuKyThe(tt.maThachThuc, ky.chuKy);
+}
+
+/** Quen PIN: yeu cau khoi phuc (nhan vien tao, admin khac duyet, nhan vien thuc hien voi the). */
+export interface YeuCauKhoiPhuc {
+  id: string;
+  maThe: string;
+  lyDo: string;
+  trangThai: 'CHO_DUYET' | 'DA_DUYET' | 'TU_CHOI' | 'DA_XONG';
+  nguoiTao: string;
+  taoLuc: string;
+  nguoiDuyet: string | null;
+  duyetLuc: string | null;
+  ghiChuDuyet: string | null;
+  nguoiThucHien: string | null;
+  soLanThucHien: number;
+  xongLuc: string | null;
+}
+
+export const TEN_TRANG_THAI_KHOI_PHUC: Record<string, string> = {
+  CHO_DUYET: 'Chờ admin duyệt', DA_DUYET: 'Đã duyệt', TU_CHOI: 'Bị từ chối', DA_XONG: 'Đã khôi phục',
+};
+
 export class LoiServer extends Error {
   constructor(message: string, public http?: number) {
     super(message);
@@ -101,6 +247,10 @@ export class ServerService {
     return this.goi<{ maThe: string }>('POST', '/the', { maThe, khoaCongKhai, hoSo });
   }
   the(maThe: string) { return this.goi<TheServer>('GET', `/the/${maThe}`); }
+  taoThachThuc(maThe: string) { return this.goi<ThachThuc>('POST', '/xac-thuc-the/thach-thuc', { maThe }); }
+  kiemChuKyThe(maThachThuc: string, chuKy: string) {
+    return this.goi<KetQuaKiemThe>('POST', '/xac-thuc-the/kiem', { maThachThuc, chuKy });
+  }
   tram(maTram: number) { return this.goi<Tram>('GET', `/tram/${maTram}`); }
 
   async taoLenhNap(maThe: string, soTien: number, hinhThuc: 'TIEN_MAT' | 'QR'): Promise<string> {
@@ -123,13 +273,35 @@ export class ServerService {
   async danhSachNguoiDung(): Promise<NguoiDung[]> {
     return (await this.goi<{ nguoiDung: NguoiDung[] }>('GET', '/nguoi-dung')).nguoiDung;
   }
-  /** Tao tai khoan nhan vien/tram. matKhau la mat khau TAI KHOAN dang nhap (khong lien quan the). */
-  taoNguoiDung(tenDangNhap: string, hoTen: string, matKhau: string, vaiTro: string) {
-    return this.goi<{ id: number }>('POST', '/nguoi-dung', { tenDangNhap, hoTen, matKhau, vaiTro });
+  /**
+   * Tao tai khoan. matKhau la mat khau TAI KHOAN dang nhap (khong lien quan the).
+   * Vai tro CHU_THE phai kem maThe (tai khoan gan voi chu the cua the do).
+   */
+  taoNguoiDung(tenDangNhap: string, hoTen: string, matKhau: string, vaiTro: string, maThe?: string) {
+    return this.goi<{ id: number }>('POST', '/nguoi-dung', { tenDangNhap, hoTen, matKhau, vaiTro, maThe });
   }
   datHoatDong(id: number, hoatDong: boolean) {
     return this.goi<void>('POST', `/nguoi-dung/${id}/${hoatDong ? 'mo' : 'khoa'}`);
   }
+  // ---- Khoi phuc the (quen ma): khoa server va yeu cau khoi phuc ----
+  /** Modulus khoa cong khai server (hex 128 byte) de phat hanh the. */
+  async khoaServer(): Promise<string> {
+    return (await this.goi<{ modulus: string }>('GET', '/khoa-server')).modulus;
+  }
+  taoKhoiPhuc(maThe: string, lyDo: string) { return this.goi<YeuCauKhoiPhuc>('POST', '/khoi-phuc', { maThe, lyDo }); }
+  async dsKhoiPhuc(trangThai?: string): Promise<YeuCauKhoiPhuc[]> {
+    const q = trangThai ? `?trangThai=${trangThai}` : '';
+    return (await this.goi<{ yeuCau: YeuCauKhoiPhuc[] }>('GET', '/khoi-phuc' + q)).yeuCau;
+  }
+  duyetKhoiPhuc(id: string, ghiChu: string) { return this.goi<YeuCauKhoiPhuc>('POST', `/khoi-phuc/${id}/duyet`, { ghiChu }); }
+  tuChoiKhoiPhuc(id: string, ghiChu: string) {
+    return this.goi<YeuCauKhoiPhuc>('POST', `/khoi-phuc/${id}/tu-choi`, { ghiChu });
+  }
+  thucHienKhoiPhuc(id: string, duLieuThe: string) {
+    return this.goi<{ maThe: string; khoaMoi: string; chuKy: string }>('POST', `/khoi-phuc/${id}/thuc-hien`, { duLieuThe });
+  }
+  hoanTatKhoiPhuc(id: string) { return this.goi<YeuCauKhoiPhuc>('POST', `/khoi-phuc/${id}/hoan-tat`); }
+
   async danhSachThe(): Promise<TheTomTat[]> {
     return (await this.goi<{ the: TheTomTat[] }>('GET', '/the')).the;
   }
@@ -137,6 +309,47 @@ export class ServerService {
     const q = ketQua ? `?ketQua=${ketQua}` : '';
     return (await this.goi<{ bienNhan: BienNhanServer[] }>('GET', '/bien-nhan' + q)).bienNhan;
   }
+
+  // ---- Quay: tai khoan chu the, mo lai the bao mat ----
+  /** Tao tai khoan CHU_THE cho chu the cua the nay; mat khau do chu the tu go tai quay. */
+  taoTaiKhoanChuThe(maThe: string, tenDangNhap: string, matKhau: string) {
+    return this.goi<{ id: number }>('POST', `/the/${maThe}/tai-khoan`, { tenDangNhap, matKhau });
+  }
+  moKhoaThe(maThe: string) { return this.goi<void>('POST', `/the/${maThe}/mo-khoa`); }
+
+  // ---- Admin: tram, bang gia, danh sach den, thong ke, nhat ky ----
+  async dsTram(): Promise<TramQuanTri[]> { return (await this.goi<{ tram: TramQuanTri[] }>('GET', '/tram')).tram; }
+  themTram(t: Omit<TramQuanTri, 'giaKwh'>) { return this.goi<{ maTram: number }>('POST', '/tram', t); }
+  suaTram(t: Omit<TramQuanTri, 'giaKwh'>) { return this.goi<{ maTram: number }>('POST', `/tram/${t.maTram}`, t); }
+  async dsGia(): Promise<MucGia[]> { return (await this.goi<{ gia: MucGia[] }>('GET', '/bang-gia')).gia; }
+  themGia(loaiCong: string, giaKwh: number, hieuLucTu: string) {
+    return this.goi<{ id: string }>('POST', '/bang-gia', { loaiCong, giaKwh, hieuLucTu });
+  }
+  async danhSachDen(): Promise<TheDen[]> { return (await this.goi<{ the: TheDen[] }>('GET', '/danh-sach-den')).the; }
+  khoaThe(maThe: string, lyDo: string) { return this.goi<void>('POST', `/the/${maThe}/khoa`, { lyDo }); }
+  thongKe(tu: string, den: string) {
+    const q = new URLSearchParams();
+    if (tu) q.set('tu', tu);
+    if (den) q.set('den', den);
+    return this.goi<ThongKe>('GET', '/thong-ke' + (q.toString() ? '?' + q : ''));
+  }
+  async nhatKy(maThe: string, loai: string): Promise<DongNhatKy[]> {
+    const q = new URLSearchParams();
+    if (maThe) q.set('maThe', maThe);
+    if (loai) q.set('loai', loai);
+    return (await this.goi<{ nhatKy: DongNhatKy[] }>('GET', '/nhat-ky' + (q.toString() ? '?' + q : ''))).nhatKy;
+  }
+  kiemNhatKy() { return this.goi<KetQuaKiemNhatKy>('GET', '/nhat-ky/kiem'); }
+
+  // ---- Chu the (vai tro CHU_THE): server lay chu the tu token, khong gui ma chu the ----
+  cuaToiThe() { return this.goi<{ hoSo: HoSoCuaToi; the: TheCuaToi[] }>('GET', '/cua-toi/the'); }
+  async cuaToiPhien(): Promise<PhienCuaToi[]> {
+    return (await this.goi<{ phien: PhienCuaToi[] }>('GET', '/cua-toi/phien')).phien;
+  }
+  async cuaToiNap(): Promise<NapCuaToi[]> {
+    return (await this.goi<{ nap: NapCuaToi[] }>('GET', '/cua-toi/nap')).nap;
+  }
+  baoMatThe(maThe: string) { return this.goi<void>('POST', `/cua-toi/the/${maThe}/bao-mat`); }
 
   guiBienNhan(hex: string) { return this.goi<KetQuaDoiSoat>('POST', '/bien-nhan', { hex }); }
 

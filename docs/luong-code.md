@@ -790,3 +790,287 @@ Thử kịch bản phiên dở: đang sạc bấm **"Mô phỏng mất kết n�
 khác byte → `CAN_XEM`; số tiền khác lệnh/phiên → vẫn cập nhật số dư theo thẻ (tiền trên thẻ đã đổi) nhưng
 `CAN_XEM`; counter nhảy cóc → ghi chú counter thiếu; biên nhận đến muộn không ghi đè số dư mới hơn.
 
+
+## 15. Vai trò chủ thẻ (CHU_THE)
+
+- **CSDL:** migration `V5__chu_the_dang_nhap.sql` thêm `nguoi_dung.chu_the_id` (UNIQUE, khóa ngoại sang `chu_the`), nên mỗi hồ sơ chủ thẻ có tối đa một tài khoản. `the.trang_thai` có thêm giá trị `BAO_MAT`.
+- **Tạo tài khoản:**
+  - Quầy gọi `POST /api/the/{maThe}/tai-khoan` (`TheApi`), chuyển tới `DichVuNguoiDung.tao(..., "CHU_THE", maThe)`. Hàm này lấy `ChuThe` của thẻ và gắn `chuTheId` vào tài khoản.
+  - Admin tạo qua `POST /api/nguoi-dung`, gửi kèm `maThe`.
+- **Phân quyền** (`BoLocPhanQuyen.quyen`):
+  - `/api/cua-toi/**` chỉ dành cho `CHU_THE`.
+  - Các API nội bộ dùng tập `NOI_BO` (ADMIN, NHAN_VIEN, TRAM), nên chủ thẻ gọi `GET /api/the/{ma}` hay `POST /api/bien-nhan` đều bị 403.
+- **Đọc dữ liệu:**
+  - `CuaToiApi` lấy id tài khoản từ token, rồi `DichVuCuaToi.chuTheCua` đổi id đó ra `chuTheId`. Mọi truy vấn đều lọc theo `chuTheId` này, request không truyền được mã chủ thẻ.
+  - Số dư hiển thị là số server ghi được ở lần đối soát gần nhất. Số trên thẻ mới là số chuẩn.
+- **Báo mất thẻ:**
+  - `DichVuThe.baoMat` kiểm tra thẻ có thuộc chủ thẻ đó không; không thuộc thì trả 404.
+  - `DichVuThe.kiemHoatDong` được gọi trong `DichVuNap.taoLenh` và `DichVuPhien.tao`, chặn với lỗi 409.
+  - Quầy hoặc admin mở lại thẻ bằng `POST /api/the/{maThe}/mo-khoa`.
+  - Biên nhận của thẻ đã báo mất vẫn được đối soát.
+- **Web:** trang `cua-toi/` (guard `canVaiTro('CHU_THE')`). Đăng nhập xong `AuthService.trangChinh()` chuyển tới `/cua-toi`. Quầy có thêm mục 7 (tạo tài khoản, mở lại thẻ). Admin có thêm vai trò `CHU_THE` và cột trạng thái thẻ.
+- **Không đụng PIN:** trang chủ thẻ không dùng đầu đọc, cũng không có PIN. Mật khẩu tài khoản là bí mật riêng, khác PIN.
+
+## 16. Sau họp 16/12, bước 1: bỏ PUK, PIN mặc định 111111
+
+- **Applet:**
+  - `ISSUE` còn 136 byte: mã thẻ 8 byte và khóa server 128 byte.
+  - `QuanLyPin.khoiTao()` đặt PIN `PIN_MAC_DINH` = `111111`, sinh salt và K, rồi bọc K bằng khóa từ PIN. Không còn PUK, `saltPuk`, `hopPuk`.
+  - Lệnh `UNBLOCK_PIN (12)` đã bỏ.
+  - `CHANGE_PIN` từ chối PIN mới trùng PIN cũ hoặc trùng `111111`.
+  - Byte 2 của `GET_STATUS` giữ chỗ, luôn bằng `00`.
+- **Bridge:**
+  - `phatHanh` trả `pinMacDinh` thay cho `pinTam`/`puk`.
+  - Bỏ `/api/pin/mo-khoa`.
+  - Khi PIN bị khóa, bridge báo "mời chủ thẻ ra quầy để admin khôi phục" (`LoiThe.PIN_KHOA`).
+- **Web:**
+  - Quầy bỏ mục "Quên PIN: PUK". Phiếu cấp thẻ in PIN mặc định.
+  - Trạm có bước `doi-pin`: thẻ ở trạng thái `CHO_DOI_PIN` thì bắt đổi PIN ngay tại trạm.
+  - Ở bước sẵn sàng có nút "Đổi PIN" để khách tự đổi.
+- **Quên PIN:** chưa có cách mở lại thẻ cho tới đợt 2 (admin khôi phục, xem kế hoạch sau họp 16/12).
+
+## 17. Sau họp 16/12, bước 2: hàm dẫn xuất khóa PBKDF2-HMAC-SHA256
+
+**Ba lớp khóa trên thẻ:**
+
+```
+PIN (6 số) + salt (16 byte, ngẫu nhiên, riêng từng thẻ)
+   └─ PBKDF2-HMAC-SHA256, 1000 vòng ─→ khóa bọc KPIN (16 byte, chỉ nằm trong RAM lúc dùng)
+        └─ AES: hopPin = AES-ECB(KPIN, K)        ← lưu trên thẻ: saltPin, hopPin
+             └─ master key K (16 byte, sinh ngẫu nhiên lúc phát hành)
+                  └─ AES-CBC(K, hồ sơ / ảnh)     ← dữ liệu mã hóa bằng K, KHÔNG bằng khóa từ PIN
+```
+
+**Code** (`applet/src/thesac/MatMa.java`, hàm `danXuatKhoa`):
+1. **Khối khóa HMAC:** PIN bù 0 cho đủ 64 byte, XOR với `0x36` (ipad) và `0x5C` (opad). Hai khối này tính một lần, dùng cho mọi vòng.
+2. **Vòng 1:** `U1 = HMAC(PIN, salt ‖ 00000001)`, trong đó `HMAC(PIN, m) = SHA256(PIN⊕opad ‖ SHA256(PIN⊕ipad ‖ m))`.
+3. **Vòng 2 đến 1000:** `Ui = HMAC(PIN, U(i−1))`, và `T ^= Ui`.
+4. **Kết quả:** khóa AES-128 là 16 byte đầu của T. RAM trung gian (vùng `kdf`, 192 byte) bị xóa ngay sau khi tính.
+
+**Khi nào chạy:**
+
+| Lúc | Việc |
+|---|---|
+| Phát hành thẻ | 1 lần, để bọc K bằng PIN `111111` |
+| Nhập PIN đúng | 1 lần, để mở K |
+| Đổi PIN | 2 lần: mở K bằng PIN cũ, rồi bọc lại bằng PIN mới với salt mới. Dữ liệu không phải mã hóa lại |
+
+**Kiểm chứng** (`applet-test/src/thesac/KdfTest.java`):
+- Khóa thẻ tự tính trùng với `PBKDF2WithHmacSHA256` chuẩn của Java.
+- Đứng ngoài thẻ, chỉ dùng PBKDF2 chuẩn và AES vẫn mở được `hopPin` ra K và giải được hồ sơ, tức thẻ làm đúng chuẩn.
+- Đổi PIN thì salt và `hopPin` đổi, nhưng K giữ nguyên.
+
+**Vì sao 1000 vòng:**
+- **Thời gian:** mỗi vòng có 2 lần SHA-256 (thẻ có sẵn `MessageDigest.ALG_SHA_256`). Đo trên jCardSim được khoảng 1,5 ms mỗi lần nhập PIN. Thẻ thật chậm hơn nhiều, cần đo trên JCIDE hoặc thẻ thật. Nếu nhập PIN chậm quá khoảng 1–2 giây thì giảm `SO_VONG`. Đổi số vòng thì phải phát hành lại thẻ.
+- **Bộ nhớ:** chỉ cần thêm 192 byte RAM.
+- **Vì sao không dùng Argon2:** Argon2 cần hàng chục MB RAM và hàm băm BLAKE2b 64 bit. Thẻ chỉ có vài KB RAM và Java Card 2.2.2 không có kiểu `int`.
+- **Lớp bảo vệ chính:** PIN 6 số chỉ có 1 triệu khả năng, nên lớp bảo vệ chính là bộ đếm sai 5 lần (`OwnerPIN`) và chip chống đọc trộm. PBKDF2 là lớp thêm: biến PIN thành khóa AES và làm chậm việc dò PIN khi lỡ lộ bộ nhớ.
+
+## 18. Sau họp 16/12, bước 3: xác thực thẻ bằng challenge–response do server làm
+
+**Mục đích:** chứng minh thẻ đang cắm là thẻ thật do hệ thống phát hành.
+- Mã thẻ chỉ là chuỗi ký tự, ai cũng ghi được vào thẻ giả.
+- Khóa riêng RSA sinh trong thẻ lúc phát hành và không bao giờ ra khỏi thẻ, nên không làm giả được.
+
+**Luồng:**
+
+```
+Web (Trạm/Quầy)          Server (8080) + MySQL              Bridge          Thẻ
+  │ cắm thẻ, đọc mã thẻ                                       │               │
+  │── POST /api/xac-thuc-the/thach-thuc {maThe} ──▶│          │               │
+  │                         sinh R 16 byte, lưu bảng thach_thuc (hạn 60 s)   │
+  │◀── {maThachThuc, R} ───────────────────────────│          │               │
+  │── POST /api/ky-thach-thuc {R} ───────────────────────────▶│── AUTHENTICATE(R) ─▶│
+  │                                                           │◀── chữ ký S ──│ ký "EVA1"|mã thẻ|R
+  │◀── {maThe, S} ────────────────────────────────────────────│               │  bằng khóa riêng
+  │── POST /api/xac-thuc-the/kiem {maThachThuc, S} ─▶│        │               │
+  │                         lấy the.khoa_cong_khai, kiểm S; đánh dấu R đã dùng
+  │◀── {thatThe, trangThai} ───────────────────────│          │               │
+```
+
+**Ai làm gì:**
+
+| Ai | Việc |
+|---|---|
+| Server, `DichVuXacThucThe` | Sinh R và chấm chữ ký. Server là nơi tin cậy |
+| Bridge, `DichVuThe.kyThachThuc` | Chỉ chuyển R xuống thẻ và đưa chữ ký lên. Sửa bridge ở máy trạm cũng không qua mặt được |
+| Thẻ, lệnh `AUTHENTICATE` | Đã có từ mốc 2, không sửa |
+
+**Chạy ở bước nào:**
+- **Trạm:** tự chạy ngay khi bấm "Đọc thẻ", **trước khi nhập PIN**. Thẻ giả, thẻ chưa đăng ký hoặc thẻ đã báo mất thì bị chặn tại đây.
+  Thứ tự nghiệp vụ: cắm thẻ → xác thực thẻ → (đổi PIN lần đầu) → nhập PIN → bắt đầu sạc → kết thúc, biên nhận.
+- **Quầy:** tự chạy khi đọc thẻ đã phát hành và đã đăng ký server, kết quả hiện ở khung thẻ. Nút "Xác thực thẻ" để chạy lại.
+
+**Chống phát lại:**
+- R ngẫu nhiên, khác nhau mỗi lần.
+- Mỗi R chỉ kiểm một lần (khóa dòng `PESSIMISTIC_WRITE`) và hết hạn sau 60 giây.
+- Chữ ký cũ ghi lại được cũng vô dụng, vì nó ký cho R cũ.
+
+**Test:**
+- Server `XacThucTheTest` (8 test): thẻ thật; thẻ giả khác khóa; phát lại chữ ký cũ; challenge dùng hai lần; hết hạn; chưa đăng ký; sai định dạng; CHU_THE không gọi được.
+- Bridge `XacThucTheTest`: ký đúng, kiểm được bằng khóa công khai; sai định dạng; thẻ trắng.
+- Web: Trạm chặn thẻ giả, thẻ báo mất, thẻ chưa đăng ký trước bước PIN; Quầy tự xác thực khi đọc thẻ.
+
+## 19. Đợt 2: quên PIN, admin khôi phục master key (giữ nguyên thẻ cũ và dữ liệu)
+
+**Câu hỏi của cô:** "Quên PIN thì không mở được master key. Admin làm sao lấy lại master key cho người dùng?" (biên bản 16/12, [25:58]). Thẻ **không bị coi là mất**: khôi phục chính thẻ cũ.
+
+**Ý tưởng: chìa dự phòng.** Lúc phát hành, master key K có **hai bản bọc**, cả hai nằm trên thẻ:
+
+```
+hopPin  = AES(PBKDF2(PIN, salt), K)       ← chủ thẻ dùng hằng ngày
+duPhong = RSA(khóa CÔNG KHAI server, K)   ← chỉ server (giữ khóa riêng) mở được; dùng khi quên PIN
+```
+
+**Luồng (Quầy, trang Admin):**
+
+```
+Nhân viên                    Admin (người khác)       Server + MySQL                 Thẻ
+1. kiểm CCCD, tạo yêu cầu ─────────────────────────▶ yeu_cau_khoi_phuc: CHO_DUYET
+2.                           duyệt ────────────────▶ DA_DUYET (từ chối nếu admin = người tạo)
+3. cắm thẻ, bấm "Khôi phục" ─────────────────────────────────────────────────────▶ GET_RECOVERY:
+                                                                                 nonce mới | duPhong
+   ─── nonce | duPhong ─────────────────────────────▶ mở duPhong bằng khóa riêng → K
+                                                     khoaMoi = RSA(the.khoa_cong_khai, K)
+                                                     chuKy = ký("EVR1"|mã thẻ|nonce|khoaMoi)
+   ◀── khoaMoi, chuKy ──────────────────────────────
+   ──────────────────────────────────────────────────────────────────────────────▶ RESTORE_KEY:
+                                                     kiểm chữ ký server; giải khoaMoi bằng khóa riêng thẻ → K
+                                                     (1 giao dịch) bọc K bằng PIN 111111 (salt mới),
+                                                     mở khóa PIN, trạng thái CHO_DOI_PIN
+4. báo hoàn tất ────────────────────────────────────▶ DA_XONG
+5. Khách sang Trạm: bắt đổi PIN (như thẻ mới). Hồ sơ, ảnh, số dư còn nguyên.
+```
+
+**An toàn từng chỗ:**
+
+| Mối đe dọa | Cách chặn |
+|---|---|
+| Lộ CSDL | Bản dự phòng nằm trên thẻ, không lưu trong MySQL. Lộ DB cũng không lấy được K của thẻ nào |
+| Một nhân viên tự ý mở thẻ người khác | Cần 2 người: nhân viên tạo, admin **khác** duyệt. Bảng `yeu_cau_khoi_phuc` ghi ai, lúc nào, lý do |
+| Kẻ gian tự chọn K rồi gửi cho thẻ để đặt lại PIN | Thẻ chỉ nhận K có **chữ ký server**, kiểm bằng khóa server nạp lúc phát hành |
+| Phát lại một lần khôi phục cũ | Chữ ký gắn với **nonce** thẻ sinh mỗi lần, mỗi nonce dùng 1 lần, rút thẻ là mất. Chữ ký còn gắn với **mã thẻ** |
+| Nghe lén đường truyền | K chỉ đi ở dạng mã RSA: lên server bằng khóa server, về thẻ bằng khóa của thẻ. Bridge và web không thấy K |
+| Server biết PIN | Không: PIN mới là `111111` do thẻ tự đặt, khách đổi tại Trạm |
+
+**Khóa riêng của server:**
+- Nằm ngoài repo, mặc định ở `%USERPROFILE%\.thesac\khoa-server.pem`, tạo bằng `server\tao-khoa-server.ps1`.
+- Admin không cầm khóa này, chỉ bấm "Duyệt".
+- Cái giá của thiết kế: **khóa này mở được bản dự phòng của mọi thẻ**, dù vẫn phải có thẻ trong tay.
+- Hướng nâng cấp, nêu khi bảo vệ:
+  - cất khóa trong **HSM** (thiết bị phần cứng, khóa không rút ra được);
+  - hoặc **chia khóa** cho nhiều người giữ (ví dụ 2 trong 3 người).
+
+**Đổi PIN khác khôi phục thế nào:**
+
+| | Ai làm | Cần gì | K |
+|---|---|---|---|
+| **Đổi PIN** | Chủ thẻ | PIN cũ | Mở K bằng PIN cũ, bọc lại bằng PIN mới với salt mới. K không đổi |
+| **Khôi phục** | Admin | Không cần PIN; cần server mở bản dự phòng | Bọc lại K đúng như đổi PIN |
+
+**Thẻ phát hành trước bước này** không có bản dự phòng: server báo "phải cấp thẻ mới". Phương án dự phòng là cấp thẻ mới và chuyển số dư, hồ sơ từ MySQL sang.
+
+**Code:**
+
+| Phần | Chỗ |
+|---|---|
+| Applet | `QuanLyPin.layDuPhong`, `nhanKhoaMoi`, `chuanBiKhoiPhuc`, `ghiKhoiPhuc`; `MatMa.maDuPhong`, `kiemChuKyServer`, `giaiKhoaMoi`; lệnh `50`/`51` |
+| Server | `DichVuKhoiPhuc`, `KhoiPhucApi`, `KhoaServer`, `TaoKhoaServer`, V7 |
+| Bridge | `DichVuThe.layDuLieuKhoiPhuc`, `napKhoaKhoiPhuc`; phát hành nhận `khoaServer` |
+| Web | Quầy, mục "Quên PIN: admin khôi phục"; Admin, tab "Khôi phục PIN" |
+
+**Test:**
+
+| Phần | Test | Nội dung |
+|---|---|---|
+| Applet `KhoiPhucTest` | 9 | khôi phục xong đọc được hồ sơ cũ; chữ ký giả hoặc khóa lạ; phát lại; nhầm thẻ; sai thứ tự; rút thẻ giữa chừng |
+| Server `KhoiPhucTest` | 7 | đủ luồng; 2 người; phân quyền; từ chối; mỗi thẻ chỉ một yêu cầu mở; bản dự phòng hỏng |
+| Bridge `KhoiPhucBridgeTest` | 4 | |
+| Web | 6 | |
+
+## 20. Đợt 3: biên nhận ký số, nhật ký không sửa được, quản trị (trạm, giá, danh sách đen, thống kê)
+
+Đáp ứng các dòng 5d, 8b, 8c, 8d, 8e, 9 trong yêu cầu của cô.
+
+### 20.1 Thẻ ký biên nhận (5d) — `applet/src/thesac/Vi.java`
+
+- `Vi` nhận `MatMa` (`new Vi(matMa)` trong `TheSacApplet`).
+- `nap()` (TOPUP) và `ketThuc()` (END_SESSION): dựng 46 byte biên nhận vào `tam`, gọi `kyBienNhan(buf)`:
+  `matMa.ky(tam, 0, 46, buf, 128, buf, 128)`, tức SHA256withRSA bằng khóa riêng sinh trên thẻ. Chữ ký 128 byte nằm
+  tạm ở `buf[128..256)`, vùng không đè dữ liệu lệnh (`buf[5..25)`).
+- Trong cùng transaction với số dư và counter: chép `tam` vào `bienNhan` và `buf[128..]` vào `chuKy`. Mất điện giữa
+  chừng thì giữ nguyên cặp biên nhận và chữ ký cũ, không bao giờ lệch nhau.
+- `GET_LAST_RECEIPT` trả đúng bản đã ký, nên trạm hay quầy gửi lại vẫn kiểm được.
+- Test: `ViTest.napThanhCongSoTungByte` và `bienNhanSacCungDuocKyVaSuaMotByteLaSai` kiểm bằng `java.security.Signature`
+  với khóa công khai lấy qua GET_PUBKEY. Sửa 1 byte biên nhận thì chữ ký sai.
+
+### 20.2 Server kiểm chữ ký khi đối soát (8d) — `DoiSoat.nhan`
+
+Bước 1b, ngay sau khi khóa dòng thẻ: `DichVuXacThucThe.kiemChuKy(the.khoaCongKhai, 46 byte, chữ ký)`.
+- Thiếu chữ ký hoặc chữ ký sai: trả `CAN_XEM` "…: không ghi nhận". Server **không lưu biên nhận, không đổi số dư**,
+  ghi nhật ký `CANH_BAO`. Ai đó tự dựng biên nhận nạp tiền giả không có khóa riêng của thẻ, nên không thể cộng tiền
+  trên server.
+- Hợp lệ: đối soát như cũ, lưu kèm chữ ký.
+- Test server: `BienNhanMau` có một cặp khóa RSA đóng vai "thẻ", `khoaMau()` là modulus thật. Có các test
+  `chuKySaiKhongGhiNhan`, `bienNhanGiaSuaSoTienBiChan` (sửa số dư, giữ chữ ký cũ) và `khongChuKyKhongGhiNhan`.
+
+### 20.3 Nhật ký không sửa được (9) — `DichVuNhatKy`, bảng `nhat_ky` (V8)
+
+- Chỉ có `ghi()`, `danhSach()`, `kiem()`. Không có API sửa hay xóa (`POST /api/nhat-ky` trả 405).
+- `ghi()` chạy trong transaction của nghiệp vụ: nghiệp vụ lỗi, rollback thì không có dòng nhật ký.
+  - Khóa `nhat_ky_dau` (`FOR UPDATE`) và lấy hash cuối.
+  - Tính `hash = SHA-256(hash trước ‖ lúc ‖ loại ‖ mã thẻ ‖ người ‖ nội dung)`.
+  - Chèn dòng mới và cập nhật hash cuối.
+- `kiem()` duyệt lại toàn bộ chuỗi. Dòng bị sửa thì hash không khớp. Dòng bị xóa hay chèn thì `hash_truoc` đứt. Dòng
+  cuối bị xóa thì lệch với `hash_cuoi`.
+- Người thao tác: `NguoiGoiHienTai.ten()` đọc từ JWT của request. Ngoài request thì là `he-thong`.
+- Nơi ghi:
+
+| Loại | Ghi ở đâu |
+|---|---|
+| PHAT_HANH | `DichVuThe.dangKy` |
+| TAO_LENH_NAP, HUY_LENH_NAP | `DichVuNap` |
+| NAP, SAC | `DoiSoat` (chỉ biên nhận có chữ ký hợp lệ) |
+| NANG_HANG | `DoiSoat` (hạng sau đối soát lớn hơn hạng trước) |
+| KHOA_THE, MO_THE | báo mất, danh sách đen, mở lại |
+| KHOI_PHUC | tạo, duyệt hoặc từ chối, mở bản dự phòng, hoàn tất |
+| TAI_KHOAN | tạo, khóa hoặc mở tài khoản |
+| TRAM, BANG_GIA | admin sửa trạm, thêm giá |
+| CANH_BAO | biên nhận thiếu hoặc sai chữ ký |
+
+- Web Admin, tab "Nhật ký": lọc theo thẻ hoặc loại, nút "Kiểm tra toàn vẹn".
+- Lý do không dùng trigger CSDL: tài khoản ứng dụng có thể không có quyền TRIGGER. Chuỗi băm thì kiểm được cả trường
+  hợp người có quyền DBA sửa trực tiếp.
+
+### 20.4 Trạm và bảng giá (8b) — `DichVuQuanTri`, `QuanTriApi`
+
+- Trạm:
+  - Thêm, sửa, tạm ngừng (`tram.hoat_dong`, V8). Trạm tạm ngừng thì `POST /phien` trả 409.
+  - `BoLocPhanQuyen`: `GET /api/tram/**` cho mọi vai trò, `POST` chỉ ADMIN.
+- Bảng giá:
+  - Chỉ thêm mức giá mới kèm `hieuLucTu`, không sửa dòng cũ, nên lịch sử giá còn nguyên.
+  - Giá đang áp dụng là dòng mới nhất có `hieuLucTu <= bây giờ`. Giá đặt cho tương lai chưa áp dụng.
+  - Phiên chốt giá lúc tạo, phiên đang sạc không bị đổi giá.
+
+### 20.5 Danh sách đen (8c)
+
+- Trạng thái thẻ thứ ba `KHOA`, kèm `the.ly_do_khoa` (V8). `kiemHoatDong` chặn cả `BAO_MAT` và `KHOA`: không nạp,
+  không mở phiên.
+- Trạm: thẻ có `trangThai = 'KHOA'` sau challenge–response thì từ chối sạc. Quầy hiện "thẻ trong DANH SÁCH ĐEN".
+- `POST /api/the/{ma}/khoa` chỉ ADMIN. `mo-khoa`: quầy mở được thẻ báo mất, thẻ `KHOA` thì chỉ ADMIN mở.
+- Web Admin, tab "Danh sách đen": khóa thẻ (bắt buộc lý do), xem và mở lại.
+
+### 20.6 Thống kê (8e) — `GET /api/thong-ke`
+
+- Doanh thu, sản lượng (Wh), số phiên: lấy từ phiên `KET_THUC`, nghĩa là đã nhận biên nhận ký số của thẻ.
+- Tiền nạp: lệnh `DA_NAP`. Kèm số thẻ mới.
+- Có chia theo ngày và theo trạm.
+- Web Admin, tab "Thống kê": các ô số và thanh biểu đồ đơn giản.
+
+### 20.7 Kết quả test
+
+- Applet: 136 qua.
+- Bridge: 69 qua.
+- Server: 109 qua (thêm `QuanTriTest` 9 test và 3 test chữ ký biên nhận).
+- Web: 67 qua, `ng build` OK.
+- Kịch bản JCIDE chạy lại trên jCardSim: mọi mã SW khớp chú thích.

@@ -2,6 +2,11 @@
   <button type="button" [class.dang]="tab() === 'nguoi-dung'" (click)="chonTab('nguoi-dung')">Người dùng</button>
   <button type="button" [class.dang]="tab() === 'the'" (click)="chonTab('the')">Thẻ</button>
   <button type="button" [class.dang]="tab() === 'bien-nhan'" (click)="chonTab('bien-nhan')">Đối soát biên nhận</button>
+  <button type="button" data-test="tab-khoi-phuc" [class.dang]="tab() === 'khoi-phuc'" (click)="chonTab('khoi-phuc')">Khôi phục PIN</button>
+  <button type="button" data-test="tab-tram" [class.dang]="tab() === 'tram'" (click)="chonTab('tram')">Trạm &amp; giá</button>
+  <button type="button" data-test="tab-den" [class.dang]="tab() === 'danh-sach-den'" (click)="chonTab('danh-sach-den')">Danh sách đen</button>
+  <button type="button" data-test="tab-thong-ke" [class.dang]="tab() === 'thong-ke'" (click)="chonTab('thong-ke')">Thống kê</button>
+  <button type="button" data-test="tab-nhat-ky" [class.dang]="tab() === 'nhat-ky'" (click)="chonTab('nhat-ky')">Nhật ký</button>
 </nav>
 
 @if (thongBao(); as tb) {
@@ -29,15 +34,20 @@
       <h2>Tạo tài khoản</h2>
       <form (ngSubmit)="taoNguoiDung()" class="luoi">
         <label>Tên đăng nhập <input name="ten" [(ngModel)]="moi.tenDangNhap" autocomplete="off"></label>
-        <label>Họ tên <input name="hoTen" [(ngModel)]="moi.hoTen" autocomplete="off"></label>
+        <label>Họ tên @if (moi.vaiTro === 'CHU_THE') { (trống = theo hồ sơ thẻ) }
+          <input name="hoTen" [(ngModel)]="moi.hoTen" autocomplete="off"></label>
         <label>Mật khẩu (≥ 8 ký tự) <input name="mk" type="password" [(ngModel)]="moi.matKhau" autocomplete="new-password"></label>
         <label>Vai trò
           <select name="vaiTro" [(ngModel)]="moi.vaiTro">
             <option value="NHAN_VIEN">NHAN_VIEN — quầy</option>
             <option value="TRAM">TRAM — trạm sạc</option>
+            <option value="CHU_THE">CHU_THE — chủ thẻ</option>
             <option value="ADMIN">ADMIN</option>
           </select>
         </label>
+        @if (moi.vaiTro === 'CHU_THE') {
+          <label>Mã thẻ của chủ thẻ <input name="maThe" [(ngModel)]="moi.maThe" placeholder="EV000123" autocomplete="off"></label>
+        }
         <button type="submit">Tạo</button>
       </form>
     </section>
@@ -46,12 +56,185 @@
     <section>
       <h2>Thẻ đã phát hành</h2>
       <table>
-        <thead><tr><th>Mã thẻ</th><th>Chủ thẻ</th><th>Số dư</th><th>Tổng chi</th><th>Hạng</th><th>Counter</th></tr></thead>
+        <thead><tr><th>Mã thẻ</th><th>Chủ thẻ</th><th>Số dư</th><th>Tổng chi</th><th>Hạng</th><th>Counter</th><th>Trạng thái</th></tr></thead>
         <tbody>
           @for (t of dsThe(); track t.maThe) {
             <tr><td>{{ t.maThe }}</td><td>{{ t.hoTen }}</td><td>{{ tien(t.soDu) }}</td><td>{{ tien(t.tongChi) }}</td>
-              <td>{{ tenHang[t.hang] }}</td><td>{{ t.counterCuoi }}</td></tr>
-          } @empty { <tr><td colspan="6">Chưa có thẻ.</td></tr> }
+              <td>{{ tenHang[t.hang] }}</td><td>{{ t.counterCuoi }}</td>
+              <td>@if (t.trangThai === 'BAO_MAT') { Đã báo mất
+                <button type="button" class="phu" (click)="moKhoaThe(t.maThe)">Mở lại</button> }
+                @else if (t.trangThai === 'KHOA') { <span class="kq-CAN_XEM">Danh sách đen</span> } @else { Đang dùng }</td></tr>
+          } @empty { <tr><td colspan="7">Chưa có thẻ.</td></tr> }
+        </tbody>
+      </table>
+    </section>
+  }
+  @case ('khoi-phuc') {
+    <section>
+      <h2>Yêu cầu khôi phục khi quên PIN</h2>
+      <p class="goi-y">Nhân viên quầy đã kiểm giấy tờ và tạo yêu cầu. Admin duyệt phải là người khác người tạo.
+        Sau khi duyệt, nhân viên cắm thẻ để khôi phục: thẻ giữ nguyên dữ liệu, PIN về 111111 và khách phải đổi.</p>
+      <label class="chon"><input type="checkbox" [(ngModel)]="chiChoDuyet" (change)="taiLai()"> Chỉ yêu cầu chờ duyệt</label>
+      <label class="chon">Ghi chú khi duyệt/từ chối <input name="ghiChuDuyet" [(ngModel)]="ghiChuDuyet" maxlength="200"></label>
+      <table>
+        <thead><tr><th>#</th><th>Thẻ</th><th>Lý do</th><th>Người tạo</th><th>Lúc</th><th>Trạng thái</th><th></th></tr></thead>
+        <tbody>
+          @for (y of dsKhoiPhuc(); track y.id) {
+            <tr><td>{{ y.id }}</td><td>{{ y.maThe }}</td><td>{{ y.lyDo }}</td><td>{{ y.nguoiTao }}</td>
+              <td>{{ y.taoLuc.replace('T', ' ').substring(0, 16) }}</td>
+              <td>{{ tenKhoiPhuc[y.trangThai] }}@if (y.nguoiDuyet) { ({{ y.nguoiDuyet }}) }</td>
+              <td>@if (y.trangThai === 'CHO_DUYET') {
+                <button type="button" data-test="duyet-khoi-phuc" (click)="duyetKhoiPhuc(y, true)">Duyệt</button>
+                <button type="button" class="phu" (click)="duyetKhoiPhuc(y, false)">Từ chối</button>
+              }</td></tr>
+          } @empty { <tr><td colspan="7">Không có yêu cầu.</td></tr> }
+        </tbody>
+      </table>
+    </section>
+  }
+  @case ('tram') {
+    <section data-test="ds-tram">
+      <h2>Trạm sạc</h2>
+      <table>
+        <thead><tr><th>Mã</th><th>Tên</th><th>Cổng</th><th>Công suất tối đa</th><th>Giá hiện hành</th><th>Trạng thái</th><th></th></tr></thead>
+        <tbody>
+          @for (t of dsTram(); track t.maTram) {
+            <tr><td>{{ t.maTram }}</td><td>{{ t.ten }}</td><td>{{ t.loaiCong }}</td><td>{{ t.congSuatToiDaW / 1000 }} kW</td>
+              <td>{{ t.giaKwh === null ? 'Chưa có giá' : tien(t.giaKwh) + '/kWh' }}</td>
+              <td>{{ t.hoatDong ? 'Hoạt động' : 'Tạm ngừng' }}</td>
+              <td><button type="button" class="phu" (click)="chonSuaTram(t)">Sửa</button>
+                <button type="button" class="phu" (click)="doiHoatDongTram(t)">{{ t.hoatDong ? 'Tạm ngừng' : 'Mở lại' }}</button></td></tr>
+          } @empty { <tr><td colspan="7">Chưa có trạm.</td></tr> }
+        </tbody>
+      </table>
+    </section>
+    <section>
+      <h2>{{ dangSuaTram ? 'Sửa trạm ' + tramMoi.maTram : 'Thêm trạm' }}</h2>
+      <form (ngSubmit)="luuTram()" class="luoi">
+        <label>Mã trạm <input name="maTram" type="number" min="1" [(ngModel)]="tramMoi.maTram" [disabled]="dangSuaTram"></label>
+        <label>Tên trạm <input name="tenTram" [(ngModel)]="tramMoi.ten" maxlength="64"></label>
+        <label>Loại cổng <input name="loaiCong" [(ngModel)]="tramMoi.loaiCong" placeholder="CCS2, TYPE2"></label>
+        <label>Công suất tối đa (W) <input name="congSuat" type="number" [(ngModel)]="tramMoi.congSuatToiDaW"></label>
+        <label class="chon"><input name="hoatDongTram" type="checkbox" [(ngModel)]="tramMoi.hoatDong"> Hoạt động</label>
+        <div><button type="submit">{{ dangSuaTram ? 'Lưu' : 'Thêm' }}</button>
+          @if (dangSuaTram) { <button type="button" class="phu" (click)="huySuaTram()">Hủy</button> }</div>
+      </form>
+    </section>
+    <section data-test="bang-gia">
+      <h2>Bảng giá (đ/kWh)</h2>
+      <p class="goi-y">Không sửa giá cũ: thêm mức giá mới kèm thời điểm hiệu lực, lịch sử giá được giữ lại.
+        Phiên sạc chốt giá lúc tạo phiên.</p>
+      <form (ngSubmit)="themGia()" class="luoi">
+        <label>Loại cổng <input name="giaCong" [(ngModel)]="giaMoi.loaiCong"></label>
+        <label>Giá (đ/kWh) <input name="giaKwh" type="number" [(ngModel)]="giaMoi.giaKwh"></label>
+        <label>Hiệu lực từ (trống = ngay) <input name="hieuLuc" type="datetime-local" [(ngModel)]="giaMoi.hieuLucTu"></label>
+        <div><button type="submit">Thêm mức giá</button></div>
+      </form>
+      <table>
+        <thead><tr><th>Cổng</th><th>Giá</th><th>Hiệu lực từ</th><th></th></tr></thead>
+        <tbody>
+          @for (g of dsGia(); track g.id) {
+            <tr><td>{{ g.loaiCong }}</td><td>{{ tien(g.giaKwh) }}</td><td>{{ g.hieuLucTu.replace('T', ' ').substring(0, 16) }}</td>
+              <td>@if (g.dangApDung) { <span class="kq-HOP_LE">Đang áp dụng</span> }</td></tr>
+          }
+        </tbody>
+      </table>
+    </section>
+  }
+  @case ('danh-sach-den') {
+    <section>
+      <h2>Đưa thẻ vào danh sách đen</h2>
+      <p class="goi-y">Thẻ trong danh sách đen không nạp được, không mở phiên sạc được, trạm từ chối khi cắm thẻ.
+        Chỉ admin mở lại được. Mọi lần khóa/mở đều ghi nhật ký.</p>
+      <form (ngSubmit)="khoaThe()" class="luoi">
+        <label>Mã thẻ <input name="maTheKhoa" [(ngModel)]="khoaMoi.maThe" placeholder="EV000123" autocomplete="off"></label>
+        <label>Lý do <input name="lyDoKhoa" [(ngModel)]="khoaMoi.lyDo" maxlength="200"></label>
+        <div><button type="submit" data-test="khoa-the">Khóa thẻ</button></div>
+      </form>
+    </section>
+    <section data-test="ds-den">
+      <h2>Thẻ bị khóa / báo mất</h2>
+      <table>
+        <thead><tr><th>Mã thẻ</th><th>Chủ thẻ</th><th>Trạng thái</th><th>Lý do</th><th>Số dư</th><th></th></tr></thead>
+        <tbody>
+          @for (t of dsDen(); track t.maThe) {
+            <tr><td>{{ t.maThe }}</td><td>{{ t.hoTen }}</td>
+              <td [class.kq-CAN_XEM]="t.trangThai === 'KHOA'">{{ t.trangThai === 'KHOA' ? 'Danh sách đen' : 'Báo mất' }}</td>
+              <td>{{ t.lyDo }}</td><td>{{ tien(t.soDu) }}</td>
+              <td><button type="button" class="phu" (click)="moKhoaThe(t.maThe)">Mở lại</button></td></tr>
+          } @empty { <tr><td colspan="6">Không có thẻ nào bị khóa.</td></tr> }
+        </tbody>
+      </table>
+    </section>
+  }
+  @case ('thong-ke') {
+    <section>
+      <h2>Thống kê</h2>
+      <form (ngSubmit)="taiLai()" class="luoi">
+        <label>Từ ngày (trống = 30 ngày gần nhất) <input name="tkTu" type="date" [(ngModel)]="tkTu"></label>
+        <label>Đến ngày <input name="tkDen" type="date" [(ngModel)]="tkDen"></label>
+        <div><button type="submit">Xem</button></div>
+      </form>
+      @if (thongKe(); as k) {
+        <p class="goi-y">Từ {{ k.tu }} đến {{ k.den }}. Doanh thu tính trên phiên đã có biên nhận ký số của thẻ.</p>
+        <div class="o-so" data-test="tong-thong-ke">
+          <div><b>{{ tien(k.doanhThu) }}</b><span>Doanh thu sạc</span></div>
+          <div><b>{{ kWh(k.sanLuongWh) }}</b><span>Sản lượng điện</span></div>
+          <div><b>{{ k.soPhien }}</b><span>Phiên sạc</span></div>
+          <div><b>{{ tien(k.tienNap) }}</b><span>Tiền nạp ({{ k.soLanNap }} lần)</span></div>
+          <div><b>{{ k.theMoi }}</b><span>Thẻ mới</span></div>
+        </div>
+        <h2>Theo ngày</h2>
+        <table>
+          <thead><tr><th>Ngày</th><th>Phiên</th><th>Sản lượng</th><th>Doanh thu</th><th class="cot-bd"></th></tr></thead>
+          <tbody>
+            @for (d of k.theoNgay; track d.ngay) {
+              <tr><td>{{ d.ngay }}</td><td>{{ d.soPhien }}</td><td>{{ kWh(d.sanLuongWh) }}</td><td>{{ tien(d.doanhThu) }}</td>
+                <td class="cot-bd"><span class="thanh" [style.width.%]="doRong(d.doanhThu, k.theoNgay)"></span></td></tr>
+            } @empty { <tr><td colspan="5">Không có phiên trong khoảng này.</td></tr> }
+          </tbody>
+        </table>
+        <h2>Theo trạm</h2>
+        <table>
+          <thead><tr><th>Trạm</th><th>Phiên</th><th>Sản lượng</th><th>Doanh thu</th><th class="cot-bd"></th></tr></thead>
+          <tbody>
+            @for (t of k.theoTram; track t.maTram) {
+              <tr><td>{{ t.maTram }} · {{ t.ten }}</td><td>{{ t.soPhien }}</td><td>{{ kWh(t.sanLuongWh) }}</td><td>{{ tien(t.doanhThu) }}</td>
+                <td class="cot-bd"><span class="thanh" [style.width.%]="doRong(t.doanhThu, k.theoTram)"></span></td></tr>
+            }
+          </tbody>
+        </table>
+      }
+    </section>
+  }
+  @case ('nhat-ky') {
+    <section>
+      <h2>Nhật ký thao tác</h2>
+      <p class="goi-y">Chỉ ghi thêm, không có chức năng sửa/xóa. Mỗi dòng nối chuỗi băm SHA-256 với dòng trước:
+        ai sửa thẳng trong cơ sở dữ liệu thì nút "Kiểm tra toàn vẹn" phát hiện.</p>
+      <form (ngSubmit)="taiLai()" class="luoi">
+        <label>Mã thẻ <input name="nkThe" [(ngModel)]="locNk.maThe" placeholder="tất cả" autocomplete="off"></label>
+        <label>Loại
+          <select name="nkLoai" [(ngModel)]="locNk.loai">
+            <option value="">Tất cả</option>
+            @for (l of loaiNhatKy; track l) { <option [value]="l">{{ l }}</option> }
+          </select>
+        </label>
+        <div><button type="submit">Lọc</button>
+          <button type="button" class="phu" data-test="kiem-nhat-ky" (click)="kiemNhatKy()">Kiểm tra toàn vẹn</button></div>
+      </form>
+      @if (kiemNk(); as k) {
+        <div class="thong-bao" [class.loi]="!k.hopLe" data-test="kq-kiem-nhat-ky">
+          @if (k.hopLe) { Toàn vẹn ✅ — {{ k.soDong }} dòng, chuỗi băm khớp. } @else { Nhật ký bị can thiệp ❌ — {{ k.lyDo }} }
+        </div>
+      }
+      <table>
+        <thead><tr><th>#</th><th>Lúc</th><th>Loại</th><th>Thẻ</th><th>Người</th><th>Nội dung</th></tr></thead>
+        <tbody>
+          @for (n of dsNhatKy(); track n.id) {
+            <tr><td>{{ n.id }}</td><td>{{ n.luc.substring(0, 19) }}</td><td [class.kq-CAN_XEM]="n.loai === 'CANH_BAO'">{{ n.loai }}</td>
+              <td>{{ n.maThe }}</td><td>{{ n.nguoi }}</td><td>{{ n.noiDung }}</td></tr>
+          } @empty { <tr><td colspan="6">Chưa có dòng nào.</td></tr> }
         </tbody>
       </table>
     </section>

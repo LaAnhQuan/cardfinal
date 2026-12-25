@@ -24,16 +24,44 @@ setx THESAC_ADMIN_PASSWORD "mat-khau-admin"                  # chỉ dùng lần
 
 Không đặt `THESAC_ADMIN_PASSWORD` thì lần chạy đầu server sinh mật khẩu `admin` ngẫu nhiên và in ra log **một lần**.
 
+**Khóa server (một lần, sau họp 16/12).** Khóa này dùng để khôi phục thẻ khi khách quên PIN:
+
+```powershell
+cd E:\Document\JAVA_CARD\Card_Final\server ; .\tao-khoa-server.ps1   # ghi %USERPROFILE%\.thesac\khoa-server.pem
+```
+
+- Khóa riêng nằm **ngoài repo**. Không commit, không gửi cho ai, nên sao lưu.
+- **Mất khóa này thì mọi thẻ đã phát hành không khôi phục được nữa.**
+- Muốn để chỗ khác: đặt biến môi trường `THESAC_KHOA_SERVER`, rồi chạy lại script.
+- Chưa có khóa thì quầy **không phát hành được thẻ**, và khôi phục báo lỗi 503.
+
 ## 0b. Chạy cả hệ thống
 
 ```powershell
-cd E:\Document\JAVA_CARD\Card_Finalackend ; .\chay.ps1        # card-bridge 8090 (jCardSim; -The pcsc cho JCIDE)
-cd E:\Document\JAVA_CARD\Card_Final\server  ; .\chay.ps1        # server 8080 + MySQL
+cd E:\Document\JAVA_CARD\Card_Final\backend ; .\chay.ps1 -DauDoc 3  # 3 đầu đọc giả lập: 8090, 8091, 8092
+cd E:\Document\JAVA_CARD\Card_Final\server  ; .\chay.ps1            # server 8080 + MySQL
 cd E:\Document\JAVA_CARD\Card_Final\web     ; npx ng serve --port 4300
 ```
 
 Mở `http://localhost:4300` → đăng nhập. `admin` tạo tài khoản `NHAN_VIEN` (trang Quầy) và `TRAM` (trang Trạm sạc)
 ở trang Admin.
+
+**Chủ thẻ (`CHU_THE`):** ở Quầy, sau khi phát hành thẻ và khách đổi PIN, mục "7. Tài khoản web cho chủ thẻ" tạo tài
+khoản (tên mặc định = số điện thoại, mật khẩu khách tự gõ, không phải PIN). Chủ thẻ đăng nhập → trang **Thẻ của tôi**:
+số dư theo server, hạng, lịch sử sạc và nạp, nút **Báo mất thẻ** (server khóa thẻ: không nạp, không mở phiên mới).
+Mở lại thẻ ở Quầy (mục 7) hoặc Admin → tab Thẻ.
+
+**Giả lập nhiều máy:** mỗi tab trình duyệt là một máy, chọn bằng địa chỉ (nhớ riêng từng tab, đổi được ở khối
+"Đầu đọc" trên trang):
+
+| Tab | Địa chỉ | Máy |
+|---|---|---|
+| 1 | `http://localhost:4300/quay?bridge=8090` | Quầy |
+| 2 | `http://localhost:4300/tram?bridge=8091&tram=1` | Trạm 1 (CCS2, 60 kW) |
+| 3 | `http://localhost:4300/tram?bridge=8092&tram=2` | Trạm 2 (TYPE2, 22 kW) |
+
+Ba đầu đọc dùng chung "kho thẻ" của bridge: cấp thẻ ở quầy, rồi ở tab trạm bấm vào thẻ đó trong khối "Đầu đọc"
+để cắm sang (thẻ tự rời quầy). `-The pcsc` (JCIDE/đầu đọc thật) chỉ có một đầu đọc.
 
 ## 1. Test tự động
 

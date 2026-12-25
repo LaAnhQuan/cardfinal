@@ -35,7 +35,7 @@ class DoiSoatNapTest extends HoTroTest {
         String ma = taoThe();
         long lenh = taoLenh(ma, 500_000);
         byte[] bn = BienNhanMau.nap(ma, 1, lenh, 500_000, 500_000, 0);
-        JsonNode kq = gui(BienNhanMau.kemChuKy(bn, new byte[128]), 200);
+        JsonNode kq = gui(BienNhanMau.kemChuKy(bn, null), 200);
         assertTrue(kq.get("ok").asBoolean());
         assertEquals("HOP_LE", kq.get("ketQua").asText());
         assertEquals(500_000, kq.get("soDuServer").asLong());
@@ -53,17 +53,45 @@ class DoiSoatNapTest extends HoTroTest {
         assertEquals(500_000, d.getSoDuSau());
         assertEquals(BienNhanMau.THOI_DIEM, d.getThoiDiem());
         assertArrayEquals(bn, d.getDuLieuGoc());
-        assertNull(d.getChuKy(), "chu ky toan 0 thi luu NULL");
+        assertArrayEquals(BienNhanMau.ky(bn), d.getChuKy(), "luu chu ky cua the");
     }
 
     @Test
-    void chuKyKhacKhongThiLuu() throws Exception {
+    void chuKySaiKhongGhiNhan() throws Exception {
         String ma = taoThe();
         long lenh = taoLenh(ma, 100_000);
         byte[] ck = new byte[128];
         ck[5] = 7;
-        gui(BienNhanMau.kemChuKy(BienNhanMau.nap(ma, 1, lenh, 100_000, 100_000, 0), ck), 200);
-        assertArrayEquals(ck, bienNhanRepo.findByMaTheAndCounter(ma, 1).orElseThrow().getChuKy());
+        JsonNode kq = gui(BienNhanMau.kemChuKy(BienNhanMau.nap(ma, 1, lenh, 100_000, 100_000, 0), ck), 200);
+        assertEquals("CAN_XEM", kq.get("ketQua").asText());
+        assertTrue(kq.get("ghiChu").asText().contains("Chữ ký"), kq.toString());
+        assertEquals(0, bienNhanRepo.countByMaThe(ma));
+        assertEquals(0, theRepo.findById(ma).orElseThrow().getSoDu());
+    }
+
+    @Test
+    void bienNhanGiaSuaSoTienBiChan() throws Exception {
+        String ma = taoThe();
+        long lenh = taoLenh(ma, 100_000);
+        byte[] that = BienNhanMau.nap(ma, 1, lenh, 100_000, 100_000, 0);
+        byte[] ck = BienNhanMau.ky(that);
+        byte[] gia = BienNhanMau.nap(ma, 1, lenh, 100_000, 9_000_000, 0);   // sua so du sau, giu chu ky cu
+        assertEquals("CAN_XEM", gui(BienNhanMau.kemChuKy(gia, ck), 200).get("ketQua").asText());
+        assertEquals(0, theRepo.findById(ma).orElseThrow().getSoDu());
+        // ban that van duoc nhan
+        assertEquals("HOP_LE", gui(BienNhanMau.kemChuKy(that, ck), 200).get("ketQua").asText());
+        assertEquals(100_000, theRepo.findById(ma).orElseThrow().getSoDu());
+    }
+
+    @Test
+    void khongChuKyKhongGhiNhan() throws Exception {
+        String ma = taoThe();
+        long lenh = taoLenh(ma, 100_000);
+        byte[] bn = BienNhanMau.nap(ma, 1, lenh, 100_000, 100_000, 0);
+        goiPost("/api/bien-nhan", Map.of("hex", BienNhanMau.hexTho(bn)), 200);           // 46 byte tran
+        goiPost("/api/bien-nhan", Map.of("hex", BienNhanMau.hexTho(BienNhanMau.khongKy(bn))), 200);
+        assertEquals(0, bienNhanRepo.countByMaThe(ma));
+        assertEquals(0, theRepo.findById(ma).orElseThrow().getSoDu());
     }
 
     @Test

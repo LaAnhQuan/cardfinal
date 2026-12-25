@@ -38,7 +38,7 @@ class TheControllerTest {
 
     /** Phat hanh, xac thuc, doi PIN tam sang 654321. */
     void theSanSang() throws Exception {
-        String pin = doc(goi("POST", "/api/phat-hanh", "{\"maThe\":\"EV000001\"}")).get("pinTam").asText();
+        String pin = doc(goi("POST", "/api/phat-hanh", "{\"maThe\":\"EV000001\"}")).get("pinMacDinh").asText();
         assertEquals(200, goi("POST", "/api/pin/xac-thuc", "{\"pin\":\"" + pin + "\"}").statusCode());
         assertEquals(200, goi("POST", "/api/pin/doi", "{\"pinCu\":\"" + pin + "\",\"pinMoi\":\"654321\"}").statusCode());
     }
@@ -61,10 +61,10 @@ class TheControllerTest {
     }
 
     @Test
-    void phatHanhTraPinTamVaPuk() throws Exception {
+    void phatHanhTraPinMacDinh() throws Exception {
         JsonNode j = doc(goi("POST", "/api/phat-hanh", "{\"maThe\":\"EV000001\"}"));
-        assertTrue(j.get("pinTam").asText().matches("\\d{6}"));
-        assertTrue(j.get("puk").asText().matches("\\d{12}"));
+        assertEquals("111111", j.get("pinMacDinh").asText());
+        assertNull(j.get("puk"));
     }
 
     @Test
@@ -205,5 +205,16 @@ class TheControllerTest {
         assertEquals(400, r.statusCode());
         assertEquals("6A84", doc(r).get("sw").asText());
         assertTrue(doc(r).get("loi").asText().contains("vượt mức tối đa"));
+    }
+
+    @Test
+    void theGiaQuaHttp() throws Exception {
+        JsonNode ds = doc(goi("GET", "/api/the-gia", null));
+        assertTrue(ds.get("the").size() >= 1);
+        assertEquals(200, goi("POST", "/api/the-gia/rut-ra", null).statusCode());
+        assertEquals(409, goi("GET", "/api/trang-thai", null).statusCode());
+        int so = ds.get("the").get(0).get("so").asInt();
+        assertEquals(200, goi("POST", "/api/the-gia/cam", "{\"so\":" + so + "}").statusCode());
+        assertEquals(200, goi("GET", "/api/trang-thai", null).statusCode());
     }
 }

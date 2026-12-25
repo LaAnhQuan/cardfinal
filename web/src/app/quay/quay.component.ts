@@ -1,17 +1,20 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { BienNhan, HoSoThe, KetQuaPhatHanh, LoiBridge, TheService, TrangThaiThe, ViThe } from '../the.service';
+import { DauDocComponent } from '../dau-doc/dau-doc.component';
 import {
-  KetQuaDoiSoat, LoiServer, ServerService, TEN_HANG, dinhDangTien, hexSangBase64,
+  BienNhan, HoSoThe, KetQuaPhatHanh, LoiBridge, PIN_MAC_DINH, TheService, TrangThaiThe, ViThe,
+} from '../the.service';
+import {
+  KetQuaDoiSoat, LoiServer, ServerService, TEN_HANG, dinhDangTien, hexSangBase64, xacThucTheQuaServer,
+  TEN_TRANG_THAI_KHOI_PHUC, YeuCauKhoiPhuc,
 } from '../server.service';
 
 const TEN_TRANG_THAI: Record<string, string> = {
   CHUA_PHAT_HANH: 'Chưa phát hành (thẻ trắng)',
-  CHO_DOI_PIN: 'Chờ khách đổi PIN tạm',
+  CHO_DOI_PIN: 'Chờ khách đổi PIN mặc định',
   HOAT_DONG: 'Đang hoạt động',
   KHOA: 'Bị khóa',
-  KHOA_HAN: 'Khóa vĩnh viễn (sai PUK 10 lần)',
 };
 
 /** Anh dai dien tren the: JPEG 96x120, toi da 8192 byte (bo nho the nho). */
@@ -56,7 +59,7 @@ const HO_SO_TRONG: HoSoThe = { hoTen: '', soDienThoai: '', bienSo: '', loaiXe: '
 /** Trang quay: phat hanh the, PIN, ho so. */
 @Component({
   selector: 'app-quay',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, DauDocComponent],
   templateUrl: './quay.component.html',
   styleUrl: './quay.component.css',
 })
@@ -89,8 +92,6 @@ export class QuayComponent implements OnInit {
   pinCu = '';
   pinMoi = '';
   pinMoi2 = '';
-  puk = '';
-  pinMoiPuk = '';
   hoSo: HoSoThe = { ...HO_SO_TRONG };
   /** Anh dai dien base64 ("" = khong co anh). */
   anh = signal('');
@@ -113,26 +114,108 @@ export class QuayComponent implements OnInit {
   readonly tenHang = TEN_HANG;
   readonly tien = dinhDangTien;
 
+  // ---- Tai khoan dang nhap cho chu the (vai tro CHU_THE) ----
+  tkTen = '';
+  /** Mat khau tai khoan do chu the tu go (khong phai PIN the). */
+  tkMatKhau = '';
+
+  // ---- Quen PIN: admin khoi phuc master key (giu nguyen du lieu tren the) ----
+  lyDoKhoiPhuc = '';
+  dsKhoiPhuc = signal<YeuCauKhoiPhuc[] | null>(null);
+  readonly tenKhoiPhuc = TEN_TRANG_THAI_KHOI_PHUC;
+
+  /** Tai cac yeu cau khoi phuc cua the dang cam. */
+  taiKhoiPhuc() {
+    return this.chay(async () => {
+      const ds = await this.dsKhoiPhucCuaThe();
+      return ds.length ? `Thẻ có ${ds.length} yêu cầu khôi phục.` : 'Thẻ chưa có yêu cầu khôi phục nào.';
+    });
+  }
+
+  private async dsKhoiPhucCuaThe() {
+    const maThe = this.trangThai()?.maThe;
+    if (!maThe) throw new LoiBridge('Chưa đọc được mã thẻ');
+    const ds = (await this.server.dsKhoiPhuc()).filter(y => y.maThe === maThe);
+    this.dsKhoiPhuc.set(ds);
+    return ds;
+  }
+
+  /** Buoc 1: nhan vien (da kiem giay to) tao yeu cau; cho admin KHAC duyet. */
+  taoKhoiPhuc() {
+    return this.chay(async () => {
+      const maThe = this.trangThai()?.maThe;
+      if (!maThe) throw new LoiBridge('Chưa đọc được mã thẻ');
+      if (!this.lyDoKhoiPhuc.trim()) throw new LoiBridge('Nhập lý do (ví dụ: quên PIN, đã kiểm CCCD)');
+      await this.server.taoKhoiPhuc(maThe, this.lyDoKhoiPhuc.trim());
+      this.lyDoKhoiPhuc = '';
+      await this.dsKhoiPhucCuaThe();
+      return `Đã tạo yêu cầu khôi phục thẻ ${maThe}. Chờ admin duyệt.`;
+    });
+  }
+
+  /**
+   * Buoc 3 (sau khi admin duyet): the dua nonce | ban du phong -> server mo lay K, ma lai cho the, ky
+   * -> the kiem chu ky, boc lai K bang PIN 111111. Server khong nhan PIN.
+   */
+  khoiPhucThe(y: YeuCauKhoiPhuc) {
+    return this.chay(async () => {
+      const d = await this.the.layDuLieuKhoiPhuc();
+      if (d.maThe !== y.maThe) throw new LoiBridge(`Thẻ trên đầu đọc là ${d.maThe}, không phải ${y.maThe}`);
+      const sv = await this.server.thucHienKhoiPhuc(y.id, d.duLieuThe);
+      await this.the.napKhoaKhoiPhuc(sv.khoaMoi, sv.chuKy);
+      await this.server.hoanTatKhoiPhuc(y.id);
+      this.daXacThuc.set(false);
+      await this.dsKhoiPhucCuaThe();
+      return `Đã khôi phục thẻ ${y.maThe}: dữ liệu và số dư giữ nguyên, PIN về ${PIN_MAC_DINH}. Khách phải đổi PIN ngay.`;
+    });
+  }
+
+  /** Ket qua challenge-response gan nhat cua the tren dau doc (null = chua kiem). */
+  kqXacThucThe = signal<{ that: boolean; noiDung: string } | null>(null);
+
   async ngOnInit() {
     await this.lamMoi();
   }
 
   async lamMoi() {
+    this.kqXacThucThe.set(null);
     try {
-      this.trangThai.set(await this.the.trangThai());
+      const t = await this.the.trangThai();
+      this.trangThai.set(t);
+      // Hop 16/12: cam the da phat hanh (va da dang ky server) -> tu xac thuc the bang challenge-response
+      if (t.trangThai > 0 && t.maThe && this.choDangKy() !== t.maThe) await this.kiemTheVoiServer(t.maThe);
     } catch (e) {
       this.trangThai.set(null);
       this.baoLoi(e);
     }
   }
 
+  /**
+   * Challenge-response: server sinh R, the ky, server kiem bang khoa cong khai trong MySQL.
+   * Khong nem loi (quay van lam viec khac duoc), ket qua hien o khung the.
+   */
+  private async kiemTheVoiServer(maThe: string) {
+    try {
+      const kq = await xacThucTheQuaServer(this.server, maThe, r => this.the.kyThachThuc(r));
+      this.kqXacThucThe.set(kq.thatThe
+        ? { that: true, noiDung: `Thẻ thật ✅ (đã xác thực với server)${kq.trangThai === 'BAO_MAT' ? ' — thẻ đang báo mất' : kq.trangThai === 'KHOA' ? ' — thẻ trong DANH SÁCH ĐEN' : ''}` }
+        : { that: false, noiDung: `Không xác thực được thẻ ❌ — ${kq.lyDo ?? 'chữ ký sai'}` });
+    } catch (e) {
+      const noiDung = e instanceof LoiServer && e.http === 404 ? `Thẻ ${maThe} chưa đăng ký với server`
+        : `Chưa xác thực được thẻ: ${e instanceof Error ? e.message : e}`;
+      this.kqXacThucThe.set({ that: false, noiDung });
+    }
+  }
+
   phatHanh() {
     return this.chay(async () => {
-      const kq = await this.the.phatHanh(this.maThe.trim().toUpperCase());
+      // Khoa cong khai THAT cua server: the ma ban du phong master key bang khoa nay (de admin khoi phuc khi quen PIN)
+      const khoaServer = await this.server.khoaServer();
+      const kq = await this.the.phatHanh(this.maThe.trim().toUpperCase(), khoaServer);
       this.phatHanhXong.set(kq);
       this.daXacThuc.set(false);
       this.choDangKy.set(kq.maThe);
-      return `Đã phát hành thẻ ${kq.maThe}. In PIN tạm và PUK cho khách, rồi ghi hồ sơ (thẻ sẽ được gửi lên server).`;
+      return `Đã phát hành thẻ ${kq.maThe} với PIN mặc định ${kq.pinMacDinh}. Khách đổi PIN, rồi ghi hồ sơ (thẻ sẽ được gửi lên server).`;
     });
   }
 
@@ -147,20 +230,12 @@ export class QuayComponent implements OnInit {
   doiPin() {
     return this.chay(async () => {
       if (this.pinMoi !== this.pinMoi2) throw new LoiBridge('Hai lần nhập PIN mới không khớp');
+      if (this.pinMoi === PIN_MAC_DINH) throw new LoiBridge('PIN mới không được là PIN mặc định 111111');
       const lanDau = this.tt() === 1;
       await this.the.doiPin(this.pinCu, this.pinMoi);
       this.daXacThuc.set(true);
       return lanDau ? 'Đã đổi PIN. Thẻ chuyển sang Đang hoạt động.' : 'Đã đổi PIN.';
     }, () => (this.pinCu = this.pinMoi = this.pinMoi2 = ''));
-  }
-
-  moKhoa() {
-    return this.chay(async () => {
-      const choDoi = this.tt() === 1;
-      await this.the.moKhoaPin(this.puk, this.pinMoiPuk);
-      this.daXacThuc.set(true);
-      return choDoi ? 'Đã đặt PIN mới. Khách vẫn phải đổi PIN tạm.' : 'Đã mở khóa và đặt PIN mới.';
-    }, () => (this.puk = this.pinMoiPuk = ''));
   }
 
   ghiHoSo() {
@@ -272,13 +347,53 @@ export class QuayComponent implements OnInit {
     throw e;
   }
 
-  /** Moc 2: xac thuc the bang RSA (the that do quay phat hanh, khong phai the gia). */
+  /** Tao tai khoan dang nhap web cho chu the cua the dang cam (ten mac dinh = SDT trong ho so). */
+  taoTaiKhoanChuThe() {
+    return this.chay(async () => {
+      const maThe = this.trangThai()?.maThe;
+      if (!maThe) throw new Error('Chưa đọc được mã thẻ');
+      const ten = (this.tkTen || this.hoSo.soDienThoai || '').trim();
+      if (!ten) throw new Error('Nhập tên đăng nhập (mặc định là số điện thoại trong hồ sơ)');
+      if (this.tkMatKhau.length < 8) throw new Error('Mật khẩu tài khoản tối thiểu 8 ký tự');
+      await this.server.taoTaiKhoanChuThe(maThe, ten, this.tkMatKhau);
+      this.tkTen = '';
+      return `Đã tạo tài khoản "${ten}" cho chủ thẻ ${maThe}. Chủ thẻ đăng nhập web để xem số dư, lịch sử.`;
+    }, () => (this.tkMatKhau = ''));
+  }
+
+  /** Mo lai the chu the da bao mat (nhan vien da kiem giay to). */
+  moKhoaThe() {
+    return this.chay(async () => {
+      const maThe = this.trangThai()?.maThe;
+      if (!maThe) throw new Error('Chưa đọc được mã thẻ');
+      await this.server.moKhoaThe(maThe);
+      return `Đã mở lại thẻ ${maThe} trên server: nạp tiền và sạc bình thường.`;
+    });
+  }
+
+  /** Hop 16/12: xac thuc lai the bang challenge-response voi server (nut "Xac thuc the"). */
   xacThucThe() {
     return this.chay(async () => {
-      const kq = await this.the.xacThucThe();
-      if (!kq.thatThe) throw new LoiBridge(`Không xác thực được ❌ — ${kq.lyDo ?? 'chữ ký sai'}`);
-      return `Thẻ thật ✅ (mã thẻ ${kq.maThe})`;
+      const maThe = this.trangThai()?.maThe;
+      if (!maThe) throw new LoiBridge('Chưa đọc được mã thẻ');
+      await this.kiemTheVoiServer(maThe);
+      const kq = this.kqXacThucThe()!;
+      if (!kq.that) throw new LoiBridge(kq.noiDung);
+      return `${kq.noiDung} — mã thẻ ${maThe}`;
     });
+  }
+
+  /** Dau doc vua doi the (cam the khac / rut ra): quen PIN, bo du lieu cua the cu tren man hinh. */
+  async daDoiThe() {
+    this.daXacThuc.set(false);
+    this.phatHanhXong.set(null);
+    this.vi.set(null);
+    this.ketQuaNap.set(null);
+    this.dsKhoiPhuc.set(null);
+    this.hoSo = { ...HO_SO_TRONG };
+    this.anh.set('');
+    this.thongBao.set(null);
+    await this.lamMoi();
   }
 
   rutThe() {
