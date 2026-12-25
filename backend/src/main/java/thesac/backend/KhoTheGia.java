@@ -83,8 +83,8 @@ final class KhoTheGia {
      */
     private String maThe(Simulator sim, boolean dangCam) {
         if (!dangCam) sim.selectApplet(aid);
-        byte[] r = sim.transmitCommand(new byte[] { (byte) 0x80, 0x01, 0, 0, 0x19 });
+        byte[] r = sim.transmitCommand(new byte[] { (byte) 0x80, 0x01, 0, 0, 0x1D });
         if (r.length < 27 || r[0] == 0) return null;
-        return new String(r, 4, 8, StandardCharsets.US_ASCII);
+        return new String(r, 4, 12, StandardCharsets.US_ASCII);
     }
 }

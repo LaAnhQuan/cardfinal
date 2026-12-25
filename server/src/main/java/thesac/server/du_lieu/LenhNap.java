@@ -22,7 +22,7 @@ public class LenhNap {
     private Long maLenh;
 
     @JdbcTypeCode(SqlTypes.CHAR)
-    @Column(name = "ma_the", length = 8, nullable = false)
+    @Column(name = "ma_the", length = 12, nullable = false)
     private String maThe;
 
     @Column(name = "so_tien", nullable = false)

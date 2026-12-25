@@ -1074,3 +1074,53 @@ Bước 1b, ngay sau khi khóa dòng thẻ: `DichVuXacThucThe.kiemChuKy(the.khoa
 - Server: 109 qua (thêm `QuanTriTest` 9 test và 3 test chữ ký biên nhận).
 - Web: 67 qua, `ng build` OK.
 - Kịch bản JCIDE chạy lại trên jCardSim: mọi mã SW khớp chú thích.
+
+## 21. Đợt 4 (25/12): mã thẻ 12 số theo tỉnh, cấp lại thẻ chuyển số dư, thu hồi thẻ (7b)
+
+### 21.1 Mã thẻ `TTT NN SSSSSS K`
+
+- Định dạng: mã tỉnh 3 số (theo CCCD) | năm cấp 2 số | số thứ tự 6 số | số kiểm Luhn 1 số. Ví dụ `001 26 000001 1`.
+- Thẻ (`QuanLyPin.laMaThe`) và bridge (`DichVuThe.laMaThe`) chỉ kiểm 12 chữ số + Luhn. Server (`DichVuMaThe.kiem`) kiểm
+  thêm tỉnh có trong bảng `tinh`.
+- Cấp mã: `DichVuMaThe.capMa(maTinh)` chạy transaction riêng (`REQUIRES_NEW`), khóa dòng `cap_ma_the(ma_tinh, nam)`
+  bằng `SELECT … FOR UPDATE`, tăng `so_cuoi`, bỏ qua mã đã có. Hai quầy cấp cùng lúc không trùng. Mã đã cấp không
+  dùng lại kể cả khi ISSUE lỗi.
+- Kéo theo: ISSUE 140 byte, GET_STATUS 29 byte, AUTHENTICATE ký `"EVA1" | mã 12 | R` (32 byte), biên nhận 50 byte
+  phiên bản 2 (178 byte kèm chữ ký). Flyway V9 đổi cột `ma_the` sang `CHAR(12)` ở mọi bảng.
+- Quầy (web): chọn tỉnh → server cấp mã → ISSUE. Không gõ mã tay.
+
+### 21.2 Cấp lại thẻ mất/hỏng và chuyển số dư — `DichVuCapLai`, bảng `yeu_cau_cap_lai` (V10)
+
+1. Quầy tạo yêu cầu (`CHO_DUYET`) sau khi kiểm giấy tờ.
+2. Một admin **khác người tạo** duyệt. Trong cùng transaction: khóa dòng thẻ cũ; từ chối nếu còn phiên mở; hủy lệnh
+   nạp `TAO`; thẻ cũ → `DA_CAP_LAI` (từ đây nạp, sạc, mở khóa đều 409, trạm chặn); chốt `so_du_chuyen`.
+3. Quầy cắm thẻ trắng, "Cấp thẻ thay thế": mã mới cùng tỉnh với thẻ cũ, ISSUE, hồ sơ lấy từ server, ảnh chụp mới.
+4. Khách đổi PIN, quầy "Ghi hồ sơ" → `hoanTatCapLai` trên web:
+   - `POST /cap-lai/{id}/the-moi`: thẻ mới cùng `chu_the` (tài khoản `CHU_THE` tự thấy thẻ mới), giữ hạng,
+     `cap_lai_tu`; thẻ cũ số dư 0, `cap_lai_sang`; tạo lệnh nạp `CHUYEN_THE`.
+   - Web TOPUP đúng lệnh đó lên thẻ mới. Thẻ ký biên nhận, server đối soát như nạp thường: số dư chỉ vào thẻ mới khi có
+     biên nhận ký số hợp lệ.
+   - `POST /cap-lai/{id}/hoan-tat`: chỉ được khi lệnh đã `DA_NAP`.
+   - Đứt giữa chừng: bấm "Gửi lại lên server". Web đọc lại yêu cầu; nếu `maLenhCuoi` trên thẻ = lệnh chuyển thì lấy
+     biên nhận cũ, không nạp lần hai.
+5. Biên nhận thẻ cũ đến muộn (thẻ cũ offline vẫn trừ tiền được trên chính nó): `DoiSoat` vẫn kiểm chữ ký, lưu
+   `CAN_XEM`, **không đổi số dư**. Admin xem ở tab Biên nhận.
+
+### 21.3 Thu hồi thẻ để tái sử dụng
+
+- Thẻ: `GET_REVOKE_NONCE (52)` cấp nonce 16 byte trong RAM; `REVOKE (53)` kiểm chữ ký server trên
+  `"EVX1" | mã thẻ | nonce` (`MatMa.kiemChuKyServer`, dùng chung với khôi phục, khác nhãn). Nonce xóa ngay sau một lần
+  thử. Đúng: trạng thái về `CHUA_PHAT_HANH` **trước**, rồi xóa hộp K + bản dự phòng, PIN, khóa riêng RSA, ví, hồ sơ,
+  mã thẻ. Mất điện giữa chừng vẫn là thẻ trắng; ISSUE sau xóa lại ví và hồ sơ trước khi ghi.
+- Server: `POST /the/{ma}/thu-hoi` (ADMIN). Chỉ ký khi không có phiên mở và số dư server = 0, hoặc `hoanTien=true`
+  (ghi `HOAN_TIEN`). Thẻ → `THU_HOI`. Mã thẻ cũ không bao giờ cấp lại.
+- Web (Quầy, admin đăng nhập): gửi biên nhận cuối → nonce → server ký → bridge `POST /thu-hoi`. Server từ chối thì
+  thẻ không bị xóa.
+
+### 21.4 Kết quả test
+
+- Applet: 140 qua (thêm `ThuHoiTest` 4 test; mọi test cũ chuyển sang mã 12 số, biên nhận 50 byte).
+- Bridge: 71 qua (thêm `ThuHoiBridgeTest`).
+- Server: 120 qua (thêm `MaTheTest` 6, `CapLaiTest` 6; Flyway V1–V10).
+- Web: 73 qua, `ng build` OK.
+- Kịch bản JCIDE (`applet/lenh-jcide.txt`, thêm bước 37–39 thu hồi) chạy lại trên jCardSim: mọi mã SW khớp chú thích.

@@ -3,7 +3,7 @@ import { AdminComponent } from './admin.component';
 import { ServerService, YeuCauKhoiPhuc } from '../server.service';
 
 const YC: YeuCauKhoiPhuc = {
-  id: '9', maThe: 'EV000001', lyDo: 'Quên PIN', trangThai: 'CHO_DUYET', nguoiTao: 'nv1', taoLuc: '2026-12-25T10:00:00',
+  id: '9', maThe: '001260000011', lyDo: 'Quên PIN', trangThai: 'CHO_DUYET', nguoiTao: 'nv1', taoLuc: '2026-12-25T10:00:00',
   nguoiDuyet: null, duyetLuc: null, ghiChuDuyet: null, nguoiThucHien: null, soLanThucHien: 0, xongLuc: null,
 };
 
@@ -33,7 +33,7 @@ describe('AdminComponent: khoi phuc PIN', () => {
     const server = serverGia();
     const f = await tao(server);
     expect(server.dsKhoiPhuc).toHaveBeenCalledWith('CHO_DUYET');
-    expect((f.nativeElement as HTMLElement).textContent).toContain('EV000001');
+    expect((f.nativeElement as HTMLElement).textContent).toContain('001260000011');
     f.componentInstance.ghiChuDuyet = 'Đã gọi xác nhận';
     await f.componentInstance.duyetKhoiPhuc(YC, true);
     expect(server.duyetKhoiPhuc).toHaveBeenCalledWith('9', 'Đã gọi xác nhận');
@@ -57,7 +57,7 @@ describe('AdminComponent: tram, danh sach den, thong ke, nhat ky', () => {
       themTram: Promise.resolve({ maTram: 7 }),
       suaTram: Promise.resolve({ maTram: 1 }),
       themGia: Promise.resolve({ id: '2' }),
-      danhSachDen: Promise.resolve([{ maThe: 'EV000009', hoTen: 'A', trangThai: 'KHOA', lyDo: 'Gian lận', soDu: 0 }]),
+      danhSachDen: Promise.resolve([{ maThe: '001260000094', hoTen: 'A', trangThai: 'KHOA', lyDo: 'Gian lận', soDu: 0 }]),
       khoaThe: Promise.resolve(),
       moKhoaThe: Promise.resolve(),
       thongKe: Promise.resolve({
@@ -65,7 +65,7 @@ describe('AdminComponent: tram, danh sach den, thong ke, nhat ky', () => {
         tienNap: 600_000, theMoi: 1, theoNgay: [{ ngay: '2026-12-25', soPhien: 3, doanhThu: 40_000, sanLuongWh: 10_500 }],
         theoTram: [{ maTram: 1, ten: 'Trạm 1', soPhien: 3, doanhThu: 40_000, sanLuongWh: 10_500 }],
       }),
-      nhatKy: Promise.resolve([{ id: '5', luc: '2026-12-25 10:00:00.000', loai: 'NANG_HANG', maThe: 'EV000001', nguoi: 'admin',
+      nhatKy: Promise.resolve([{ id: '5', luc: '2026-12-25 10:00:00.000', loai: 'NANG_HANG', maThe: '001260000011', nguoi: 'admin',
         noiDung: 'Nâng hạng Standard → Silver' }]),
       kiemNhatKy: Promise.resolve({ hopLe: false, soDong: 9, dongSai: '5', lyDo: 'Nội dung dòng 5 đã bị sửa' }),
     });
@@ -105,13 +105,13 @@ describe('AdminComponent: tram, danh sach den, thong ke, nhat ky', () => {
     await c.chonTab('danh-sach-den');
     f.detectChanges();
     expect((f.nativeElement as HTMLElement).querySelector('[data-test="ds-den"]')!.textContent).toContain('Gian lận');
-    c.khoaMoi = { maThe: 'ev000002', lyDo: ' ' };
+    c.khoaMoi = { maThe: '001260000029', lyDo: ' ' };
     await c.khoaThe();
     expect(s.khoaThe).not.toHaveBeenCalled();
     expect(c.thongBao()?.loai).toBe('loi');
-    c.khoaMoi = { maThe: 'ev000002', lyDo: 'Thẻ bị đánh cắp' };
+    c.khoaMoi = { maThe: '001260000029', lyDo: 'Thẻ bị đánh cắp' };
     await c.khoaThe();
-    expect(s.khoaThe).toHaveBeenCalledWith('EV000002', 'Thẻ bị đánh cắp');
+    expect(s.khoaThe).toHaveBeenCalledWith('001260000029', 'Thẻ bị đánh cắp');
   });
 
   it('thong ke: hien tong doanh thu va san luong', async () => {
@@ -130,13 +130,39 @@ describe('AdminComponent: tram, danh sach den, thong ke, nhat ky', () => {
     const s = server();
     const f = await tao(s);
     const c = f.componentInstance;
-    c.locNk = { maThe: 'ev000001', loai: 'NANG_HANG' };
+    c.locNk = { maThe: '001260000011', loai: 'NANG_HANG' };
     await c.chonTab('nhat-ky');
-    expect(s.nhatKy).toHaveBeenCalledWith('EV000001', 'NANG_HANG');
+    expect(s.nhatKy).toHaveBeenCalledWith('001260000011', 'NANG_HANG');
     await c.kiemNhatKy();
     f.detectChanges();
     const el = f.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Standard → Silver');
     expect(el.querySelector('[data-test="kq-kiem-nhat-ky"]')!.textContent).toContain('dòng 5 đã bị sửa');
+  });
+});
+
+describe('AdminComponent: cap lai the', () => {
+  it('duyet yeu cau cap lai', async () => {
+    const CL = { id: '4', maTheCu: '001260000011', lyDo: 'Mất thẻ', trangThai: 'CHO_DUYET' as const, nguoiTao: 'nv1',
+      taoLuc: '2026-12-25T10:00', nguoiDuyet: null, ghiChuDuyet: null, soDuChuyen: null, maTheMoi: null, maLenhChuyen: null };
+    const s = jasmine.createSpyObj<ServerService>('ServerService', {
+      danhSachNguoiDung: Promise.resolve([]),
+      dsCapLai: Promise.resolve([CL]),
+      duyetCapLai: Promise.resolve({ ...CL, trangThai: 'DA_DUYET' as const }),
+      tuChoiCapLai: Promise.resolve({ ...CL, trangThai: 'TU_CHOI' as const }),
+    });
+    await TestBed.configureTestingModule({
+      imports: [AdminComponent], providers: [{ provide: ServerService, useValue: s }],
+    }).compileComponents();
+    const f = TestBed.createComponent(AdminComponent);
+    f.detectChanges();
+    await f.whenStable();
+    await f.componentInstance.chonTab('cap-lai');
+    f.detectChanges();
+    expect(s.dsCapLai).toHaveBeenCalledWith('CHO_DUYET');
+    expect((f.nativeElement as HTMLElement).querySelector('[data-test="ds-cap-lai"]')!.textContent).toContain('Mất thẻ');
+    await f.componentInstance.duyetCapLai(CL, true);
+    expect(s.duyetCapLai).toHaveBeenCalledWith('4', '');
+    expect(f.componentInstance.thongBao()?.noiDung).toContain('Đã duyệt');
   });
 });

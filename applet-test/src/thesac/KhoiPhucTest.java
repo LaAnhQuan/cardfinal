@@ -38,9 +38,9 @@ class KhoiPhucTest {
     /** ISSUE voi khoa cong khai THAT cua server, roi doi PIN sang 654321 va ghi ho so. */
     static TheGia theCoHoSo() {
         TheGia the = new TheGia();
-        byte[] d = new byte[136];
-        System.arraycopy(DuLieuMau.MA_THE.getBytes(), 0, d, 0, 8);
-        System.arraycopy(modulus128(((RSAPublicKey) server.getPublic()).getModulus()), 0, d, 8, 128);
+        byte[] d = new byte[140];
+        System.arraycopy(DuLieuMau.MA_THE.getBytes(), 0, d, 0, 12);
+        System.arraycopy(modulus128(((RSAPublicKey) server.getPublic()).getModulus()), 0, d, 12, 128);
         assertEquals(0x9000, the.gui(0x02, d, -1));
         the.gui(0x10, DuLieuMau.PIN_TAM.getBytes(), -1);
         assertEquals(0x9000, the.gui(0x11, (DuLieuMau.PIN_TAM + DuLieuMau.PIN_MOI).getBytes(), -1));

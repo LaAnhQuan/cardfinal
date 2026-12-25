@@ -1,10 +1,14 @@
 # Hợp đồng APDU: phần 1a
 
+> **Cập nhật 25/12/2026 (7b):** mã thẻ đổi từ `EV` + 6 số sang **12 chữ số** `TTT NN SSSSSS K` (mã tỉnh theo CCCD
+> 3 số, năm cấp 2 số, số thứ tự 6 số, số kiểm Luhn 1 số; server cấp). Kéo theo ISSUE 140 byte, GET_STATUS 29 byte,
+> biên nhận 50 byte (phiên bản 2). Thêm GET_REVOKE_NONCE (`52`) và REVOKE (`53`), xem 002/apdu.md mục "Thu hồi".
+
 AID applet: `F0 45 56 43 41 52 44 01`. CLA `80`. P1, P2 không dùng.
 
 ## GET_STATUS (`01`)
 
-Lệnh: `80 01 00 00 19`. Không cần PIN, mọi trạng thái.
+Lệnh: `80 01 00 00 1D` (29 byte, từ 25/12). Không cần PIN, mọi trạng thái.
 
 | Vị trí | Byte | Nội dung | Thẻ trắng | Ngay sau ISSUE |
 |---|---|---|---|---|
@@ -12,26 +16,26 @@ Lệnh: `80 01 00 00 19`. Không cần PIN, mọi trạng thái.
 | 1 | 1 | Số lần PIN còn lại | `00` | `05` |
 | 2 | 1 | Giữ chỗ, luôn `00` (trước là số lần PUK; đã bỏ PUK sau họp 16/12) | `00` | `00` |
 | 3 | 1 | Hạng | `00` | `00` |
-| 4 | 8 | Mã thẻ | 0 | mã đã cấp |
-| 12 | 1 | Cờ phiên | `00` | `00` |
-| 13 | 4 | Counter | 0 | 0 |
-| 17 | 8 | Mã lệnh nạp gần nhất | 0 | 0 |
+| 4 | 12 | Mã thẻ (12 chữ số ASCII) | 0 | mã đã cấp |
+| 16 | 1 | Cờ phiên | `00` | `00` |
+| 17 | 4 | Counter | 0 | 0 |
+| 21 | 8 | Mã lệnh nạp gần nhất | 0 | 0 |
 
 ## ISSUE (`02`)
 
-Lệnh: `80 02 00 00 88` + 136 byte. Không trả dữ liệu. **Sau họp 16/12:** host không gửi PIN; thẻ tự đặt
+Lệnh: `80 02 00 00 8C` + 140 byte. Không trả dữ liệu. **Sau họp 16/12:** host không gửi PIN; thẻ tự đặt
 **PIN mặc định `111111`** và vào trạng thái `CHO_DOI_PIN` (bắt buộc đổi PIN ở lần dùng đầu). **Không có PUK.**
 
 | Vị trí | Byte | Nội dung |
 |---|---|---|
-| 0 | 8 | Mã thẻ |
-| 8 | 128 | Khóa công khai server (modulus; số mũ cố định 65537) |
+| 0 | 12 | Mã thẻ |
+| 12 | 128 | Khóa công khai server (modulus; số mũ cố định 65537) |
 
 | Thứ tự | Kiểm tra | Lỗi |
 |---|---|---|
 | 1 | Trạng thái là CHUA_PHAT_HANH | `6985` |
-| 2 | Lc = 136 | `6700` |
-| 3 | Mã thẻ là `EV` + 6 chữ số | `6A80` |
+| 2 | Lc = 140 | `6700` |
+| 3 | Mã thẻ 12 chữ số, số cuối đúng Luhn | `6A80` |
 
 Thứ tự ghi: mã thẻ → khóa server → PIN `111111` → salt, K, hộp khóa (K bọc bằng khóa từ PIN) → cặp khóa RSA →
 **trạng thái**.

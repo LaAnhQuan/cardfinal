@@ -32,6 +32,8 @@ public class DichVuNap {
         if (soTien == null) throw LoiNghiepVu.saiDuLieu("Thiếu soTien");
         if (soTien <= 0) throw LoiNghiepVu.saiDuLieu("Số tiền nạp phải lớn hơn 0");
         HinhThucNap ht = docHinhThuc(hinhThuc);
+        if (ht == HinhThucNap.CHUYEN_THE)
+            throw LoiNghiepVu.saiDuLieu("Lệnh chuyển số dư chỉ tạo qua quy trình cấp lại thẻ");
         if (soTien > DichVuThe.SO_DU_TOI_DA - t.getSoDu())
             throw LoiNghiepVu.saiDuLieu("Số dư sau khi nạp sẽ vượt mức tối đa 50.000.000 đ (số dư hiện tại "
                 + t.getSoDu() + " đ)");

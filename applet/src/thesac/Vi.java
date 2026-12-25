@@ -19,30 +19,31 @@ public class Vi implements Ma
 	private byte[] maTram;      // 4
 	private byte[] tgBatDau;    // 4
 	private byte[] maPhienCuoi; // 8
-	private byte[] bienNhan;    // 46
-	private byte[] chuKy;       // 128: SHA256withRSA cua the tren 46 byte bien nhan
+	private byte[] bienNhan;    // 50
+	private byte[] chuKy;       // 128: SHA256withRSA cua the tren 50 byte bien nhan
 	private MatMa matMa;
 	// Vung tam trong bo dem APDU de ky: [128..256) (du lieu lenh nam o [5..25), khong de len)
 	private static final short VT_KY = 128;
 
-	// RAM tam 64 byte: [0..46) bien nhan moi, [46..50) so du moi, [50..54) tong chi moi, [54] hang moi
+	// RAM tam 64 byte: [0..50) bien nhan moi, [50..54) so du moi, [54..58) tong chi moi, [58] hang moi
 	private byte[] tam;
-	private static final short T_SO_DU = 46;
-	private static final short T_TONG_CHI = 50;
-	private static final short T_HANG = 54;
+	private static final short T_SO_DU = 50;
+	private static final short T_TONG_CHI = 54;
+	private static final short T_HANG = 58;
 
 	// Vi tri trong bien nhan (data-model muc 2)
 	static final short BN_PHIEN_BAN = 0;
 	static final short BN_LOAI = 1;
 	static final short BN_MA_THE = 2;
-	static final short BN_COUNTER = 10;
-	static final short BN_THAM_CHIEU = 14;
-	static final short BN_MA_TRAM = 22;
-	static final short BN_SO_TIEN = 26;
-	static final short BN_WH = 30;
-	static final short BN_SO_DU = 34;
-	static final short BN_TONG_CHI = 38;
-	static final short BN_THOI_DIEM = 42;
+	static final short BN_COUNTER = 14;
+	static final short BN_THAM_CHIEU = 18;
+	static final short BN_MA_TRAM = 26;
+	static final short BN_SO_TIEN = 30;
+	static final short BN_WH = 34;
+	static final short BN_SO_DU = 38;
+	static final short BN_TONG_CHI = 42;
+	static final short BN_THOI_DIEM = 46;
+	static final byte PHIEN_BAN = 2;   // 2: ma the 12 chu so (1: ma the 8 byte "EV" + 6 so, da bo)
 
 	private static final byte[] MOT = { 0, 0, 0, 1 };
 	// Hang so 4 byte (research muc 4)
@@ -67,15 +68,32 @@ public class Vi implements Ma
 	}
 
 	byte hang() { return hang; }
+
+	// Xoa vi ve nhu the trang (REVOKE va ISSUE). Khong can giao dich: trang thai the la CHUA_PHAT_HANH.
+	void xoa()
+	{
+		Util.arrayFillNonAtomic(soDu, (short) 0, DAI_SO, (byte) 0);
+		Util.arrayFillNonAtomic(tongChi, (short) 0, DAI_SO, (byte) 0);
+		Util.arrayFillNonAtomic(counter, (short) 0, DAI_SO, (byte) 0);
+		Util.arrayFillNonAtomic(maLenhCuoi, (short) 0, DAI_MA, (byte) 0);
+		Util.arrayFillNonAtomic(maPhien, (short) 0, DAI_MA, (byte) 0);
+		Util.arrayFillNonAtomic(maTram, (short) 0, DAI_SO, (byte) 0);
+		Util.arrayFillNonAtomic(tgBatDau, (short) 0, DAI_SO, (byte) 0);
+		Util.arrayFillNonAtomic(maPhienCuoi, (short) 0, DAI_MA, (byte) 0);
+		Util.arrayFillNonAtomic(bienNhan, (short) 0, DAI_BIEN_NHAN, (byte) 0);
+		Util.arrayFillNonAtomic(chuKy, (short) 0, DAI_CHU_KY, (byte) 0);
+		hang = 0;
+		coPhien = 0;
+	}
 	boolean coPhien() { return coPhien != 0; }
 
-	// GET_STATUS: hang o byte 3, co phien 12, counter 13..17, ma lenh nap 17..25
+	// GET_STATUS: hang o byte 3, co phien 16, counter 17..21, ma lenh nap 21..29
 	void dienTrangThai(byte[] buf)
 	{
 		buf[3] = hang;
-		buf[12] = coPhien;
-		Util.arrayCopyNonAtomic(counter, (short) 0, buf, (short) 13, DAI_SO);
-		Util.arrayCopyNonAtomic(maLenhCuoi, (short) 0, buf, (short) 17, DAI_MA);
+		buf[16] = coPhien;
+		Util.arrayCopyNonAtomic(counter, (short) 0, buf, (short) 17, DAI_SO);
+		Util.arrayCopyNonAtomic(maLenhCuoi, (short) 0, buf, (short) 21, DAI_MA);
 	}
 
 	// GET_BALANCE: so du 4 | tong chi 4 | hang 1
@@ -100,7 +118,7 @@ public class Vi implements Ma
 		return DAI_GET_SESSION;
 	}
 
-	// Bien nhan gan nhat + chu ky = 174 byte
+	// Bien nhan gan nhat + chu ky = 178 byte
 	short layBienNhan(byte[] buf)
 	{
 		Util.arrayCopyNonAtomic(bienNhan, (short) 0, buf, (short) 0, DAI_BIEN_NHAN);
@@ -109,7 +127,7 @@ public class Vi implements Ma
 	}
 
 	// TOPUP. Applet da kiem: trang thai, khong phien, PIN, Lc = 16.
-	// Du lieu tai buf[d]: so tien 4 | ma lenh 8 | thoi diem 4. Tra so byte ra (174).
+	// Du lieu tai buf[d]: so tien 4 | ma lenh 8 | thoi diem 4. Tra so byte ra (178).
 	// Bien nhan duoc THE KY bang khoa rieng sinh tren the (server doi soat bang khoa cong khai da dang ky).
 	short nap(byte[] buf, short d, byte[] maThe)
 	{
@@ -149,7 +167,7 @@ public class Vi implements Ma
 		return layBienNhan(buf);
 	}
 
-	// Ky 46 byte bien nhan tam[0..46) -> chu ky 128 byte o buf[128..256). Ghi vao chuKy CUNG giao dich voi
+	// Ky 50 byte bien nhan tam[0..50) -> chu ky 128 byte o buf[128..256). Ghi vao chuKy CUNG giao dich voi
 	// bien nhan, nen bien nhan va chu ky tren the luon khop nhau (mat dien giua chung: giu ca hai ban cu).
 	private void kyBienNhan(byte[] buf)
 	{
@@ -174,7 +192,7 @@ public class Vi implements Ma
 	}
 
 	// END_SESSION. Applet da kiem: trang thai, PIN, Lc = 20.
-	// Du lieu: ma phien 8 | so tien 4 | Wh 4 | thoi diem 4. Tra 174.
+	// Du lieu: ma phien 8 | so tien 4 | Wh 4 | thoi diem 4. Tra 178.
 	short ketThuc(byte[] buf, short d, byte[] maThe)
 	{
 		short vtTien = (short) (d + 8);
@@ -229,7 +247,7 @@ public class Vi implements Ma
 		return layBienNhan(buf);
 	}
 
-	// Dung 46 byte bien nhan moi trong tam[0..46). So du sau lay tu tam[T_SO_DU].
+	// Dung 50 byte bien nhan moi trong tam[0..50). So du sau lay tu tam[T_SO_DU].
 	// tram == null -> ma tram 0; wh == null -> Wh 0; tongChiSau: mang + vi tri (null = this.tongChi).
 	private void dungBienNhan(byte loai, byte[] maThe, byte[] ma, short vtMa, byte[] tram,
 		byte[] tien, short vtTien, byte[] wh, short vtWh, byte[] tongChiSau, byte[] tg, short vtTg)
@@ -237,7 +255,7 @@ public class Vi implements Ma
 		// Chep so tien truoc vi co the dang nam san o tam[BN_SO_TIEN]
 		if (tien != tam || vtTien != BN_SO_TIEN)
 			Util.arrayCopyNonAtomic(tien, vtTien, tam, BN_SO_TIEN, DAI_SO);
-		tam[BN_PHIEN_BAN] = 1;
+		tam[BN_PHIEN_BAN] = PHIEN_BAN;
 		tam[BN_LOAI] = loai;
 		Util.arrayCopyNonAtomic(maThe, (short) 0, tam, BN_MA_THE, DAI_MA_THE);
 		cong(counter, (short) 0, MOT, (short) 0, tam, BN_COUNTER, DAI_SO);

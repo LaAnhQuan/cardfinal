@@ -51,7 +51,7 @@ class BienNhanTest {
         TheGia the = ViMau.theCoTien(500_000);
         byte[] bn = the.duLieu();
         the.camLai();
-        assertEquals(0x9000, the.gui(0x43, null, 0xAE));
+        assertEquals(0x9000, the.gui(0x43, null, 0xB2));
         assertArrayEquals(bn, the.duLieu());
     }
 
@@ -63,7 +63,7 @@ class BienNhanTest {
         assertEquals(0x6982, ViMau.ketThuc(the, PHIEN, 100, 10));
         assertEquals(0x9000, the.gui(0x10, DuLieuMau.PIN_MOI.getBytes(), -1));
         assertEquals(500_000, ViMau.soDu(the));
-        assertEquals(1, ViMau.trangThai(the)[12]); // phien van con sau khi rut the
+        assertEquals(1, ViMau.trangThai(the)[16]); // phien van con sau khi rut the
         assertEquals(0x9000, ViMau.ketThuc(the, PHIEN, 100, 10));
         assertEquals(499_900, ViMau.soDu(the));
     }

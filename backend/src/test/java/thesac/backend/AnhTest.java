@@ -23,7 +23,7 @@ class AnhTest {
     /** The da phat hanh, da doi PIN, dang xac thuc. */
     static DichVuThe theSanSang() {
         DichVuThe dv = DichVuTheTest.moi();
-        String pin = (String) dv.phatHanh("EV000001").get("pinMacDinh");
+        String pin = (String) dv.phatHanh("001260000011").get("pinMacDinh");
         dv.xacThucPin(pin);
         dv.doiPin(pin, "654321");
         return dv;

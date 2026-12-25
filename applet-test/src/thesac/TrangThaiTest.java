@@ -9,25 +9,25 @@ class TrangThaiTest {
     @Test
     void theTrangTraVe25Byte0() { // 1.1
         TheGia the = new TheGia();
-        assertEquals(0x9000, the.gui(0x01, null, 25));
-        assertArrayEquals(new byte[25], the.duLieu());
+        assertEquals(0x9000, the.gui(0x01, null, 29));
+        assertArrayEquals(new byte[29], the.duLieu());
     }
 
     @Test
     void sauPhatHanh() { // 1.2
         TheGia the = DuLieuMau.theDaPhatHanh();
-        assertEquals(0x9000, the.gui(0x01, null, 25));
-        assertEquals("01050000" + "4556303030303031" + "00" + "00000000" + "0000000000000000",
+        assertEquals(0x9000, the.gui(0x01, null, 29));
+        assertEquals("01050000" + "303031323630303030303131" + "00" + "00000000" + "0000000000000000",
             TheGia.hex(the.duLieu()));
     }
 
     @Test
     void camLaiKhongMat() { // 1.3
         TheGia the = DuLieuMau.theDaPhatHanh();
-        the.gui(0x01, null, 25);
+        the.gui(0x01, null, 29);
         String truoc = TheGia.hex(the.duLieu());
         the.camLai();
-        the.gui(0x01, null, 25);
+        the.gui(0x01, null, 29);
         assertEquals(truoc, TheGia.hex(the.duLieu()));
     }
 }

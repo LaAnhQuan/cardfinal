@@ -125,6 +125,8 @@ export class TramComponent implements OnInit, OnDestroy {
     if (!kq.thatThe) throw new LoiBridge(`Không xác thực được thẻ ❌ — ${kq.lyDo ?? 'chữ ký sai'}`);
     if (kq.trangThai === 'BAO_MAT') throw new LoiBridge(`Thẻ ${maThe} đã được chủ thẻ báo mất, không thể sạc`);
     if (kq.trangThai === 'KHOA') throw new LoiBridge(`Thẻ ${maThe} nằm trong danh sách đen, không thể sạc`);
+    if (kq.trangThai === 'DA_CAP_LAI') throw new LoiBridge(`Thẻ ${maThe} đã được cấp lại thẻ mới, thẻ này không dùng được`);
+    if (kq.trangThai === 'THU_HOI') throw new LoiBridge(`Thẻ ${maThe} đã bị thu hồi`);
     this.theThat.set(maThe);
   }
 

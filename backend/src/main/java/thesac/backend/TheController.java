@@ -53,6 +53,19 @@ class TheController {
         return ok(null);
     }
 
+    /** 7b thu hoi: the cap nonce. */
+    @PostMapping("/thu-hoi/nonce")
+    Map<String, Object> nonceThuHoi() {
+        return ok(dv().layNonceThuHoi());
+    }
+
+    /** 7b thu hoi: body {"chuKy"} (server ky). The xoa sach. */
+    @PostMapping("/thu-hoi")
+    Map<String, Object> thuHoi(@RequestBody Map<String, Object> v) {
+        dv().thuHoi(chuoi(v, "chuKy"));
+        return ok(null);
+    }
+
     @PostMapping("/pin/xac-thuc")
     Map<String, Object> xacThucPin(@RequestBody Map<String, String> v) {
         dv().xacThucPin(v.get("pin"));

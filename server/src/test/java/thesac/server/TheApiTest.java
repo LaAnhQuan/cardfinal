@@ -36,7 +36,7 @@ class TheApiTest extends HoTroTest {
 
     @Test
     void saiDinhDangMaThe400() throws Exception {
-        for (String ma : new String[] {"EV12345", "XX123456", "EV1234567", "ev123456", ""}) {
+        for (String ma : new String[] {"00126000001", "001260000012", "0012600000110", "00126000001A", "EV000001", "999260000016", ""}) {
             JsonNode kq = goiPost("/api/the", Map.of("maThe", ma, "khoaCongKhai", khoaMau(), "hoSo", hoSoMau()), 400);
             assertFalse(kq.get("ok").asBoolean());
         }
@@ -72,7 +72,7 @@ class TheApiTest extends HoTroTest {
 
     @Test
     void maTheLa404() throws Exception {
-        JsonNode kq = goiGet("/api/the/EV999999", 404);
+        JsonNode kq = goiGet("/api/the/096999999996", 404);
         assertFalse(kq.get("ok").asBoolean());
     }
 

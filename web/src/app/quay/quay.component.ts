@@ -7,7 +7,7 @@ import {
 } from '../the.service';
 import {
   KetQuaDoiSoat, LoiServer, ServerService, TEN_HANG, dinhDangTien, hexSangBase64, xacThucTheQuaServer,
-  TEN_TRANG_THAI_KHOI_PHUC, YeuCauKhoiPhuc,
+  TEN_TRANG_THAI_KHOI_PHUC, Tinh, YeuCauKhoiPhuc, dinhDangMaThe, YeuCauCapLai, TEN_TRANG_THAI_CAP_LAI,
 } from '../server.service';
 
 const TEN_TRANG_THAI: Record<string, string> = {
@@ -87,7 +87,10 @@ export class QuayComponent implements OnInit {
     return t ? (TEN_TRANG_THAI[t.tenTrangThai] ?? t.tenTrangThai) : 'Không đọc được thẻ';
   });
 
-  maThe = 'EV000001';
+  /** Tinh cua the moi: server cap ma 12 so (tinh | nam | so thu tu | Luhn) luc phat hanh. */
+  maTinh = '001';
+  dsTinh = signal<Tinh[]>([]);
+  readonly maTheDep = dinhDangMaThe;
   pin = '';
   pinCu = '';
   pinMoi = '';
@@ -118,6 +121,106 @@ export class QuayComponent implements OnInit {
   tkTen = '';
   /** Mat khau tai khoan do chu the tu go (khong phai PIN the). */
   tkMatKhau = '';
+
+  // ---- 7b: cap lai the (mat/hong) kem chuyen so du; thu hoi the ----
+  capLaiMaCu = '';
+  capLaiLyDo = '';
+  dsCapLai = signal<YeuCauCapLai[] | null>(null);
+  /** Yeu cau dang lam: the trang tren dau doc dang duoc phat hanh thay the cho the cu. */
+  capLai = signal<YeuCauCapLai | null>(null);
+  hoanTienKhiThuHoi = false;
+  readonly tenCapLai = TEN_TRANG_THAI_CAP_LAI;
+
+  /** Nhan vien (da kiem giay to) tao yeu cau cap lai; admin khac duyet. */
+  taoCapLai() {
+    return this.chay(async () => {
+      const ma = (this.capLaiMaCu || this.trangThai()?.maThe || '').trim();
+      if (!ma) throw new LoiBridge('Nhập mã thẻ cũ cần cấp lại');
+      if (!this.capLaiLyDo.trim()) throw new LoiBridge('Nhập lý do (mất thẻ, thẻ hỏng...)');
+      await this.server.taoCapLai(ma, this.capLaiLyDo.trim());
+      this.capLaiLyDo = '';
+      this.dsCapLai.set(await this.server.dsCapLai());
+      return `Đã tạo yêu cầu cấp lại thẻ ${ma}. Chờ admin duyệt.`;
+    });
+  }
+
+  taiCapLai() {
+    return this.chay(async () => {
+      const ds = await this.server.dsCapLai();
+      this.dsCapLai.set(ds);
+      return `Có ${ds.length} yêu cầu cấp lại.`;
+    });
+  }
+
+  /**
+   * The trang tren dau doc: phat hanh lam the thay the cho yeu cau da duyet. Ma moi cung tinh voi the cu;
+   * ho so lay tu server (anh chup lai). Sau do khach doi PIN, nhan vien bam "Ghi ho so" -> hoanTatCapLai.
+   */
+  phatHanhThayThe(y: YeuCauCapLai) {
+    return this.chay(async () => {
+      if (this.tt() !== 0) throw new LoiBridge('Cắm thẻ trắng để cấp thẻ thay thế');
+      const khoaServer = await this.server.khoaServer();
+      const maThe = await this.server.capMaThe(y.maTheCu.substring(0, 3));
+      const kq = await this.the.phatHanh(maThe, khoaServer);
+      this.hoSo = await this.server.hoSoCapLai(y.id);
+      this.anh.set('');
+      this.capLai.set(y);
+      this.phatHanhXong.set(kq);
+      this.daXacThuc.set(false);
+      this.choDangKy.set(kq.maThe);
+      return `Đã phát hành thẻ thay thế ${kq.maThe} cho thẻ cũ ${y.maTheCu} (PIN mặc định ${kq.pinMacDinh}). `
+        + 'Khách đổi PIN, chụp ảnh mới, rồi bấm "Ghi hồ sơ" để chuyển số dư.';
+    });
+  }
+
+  /**
+   * Sau khi ghi ho so len the moi: dang ky the moi voi server theo yeu cau cap lai, nap so du chuyen bang lenh
+   * CHUYEN_THE (the ky bien nhan, server doi soat), roi hoan tat. Lam lai duoc neu dut giua chung.
+   */
+  private async hoanTatCapLai(y: YeuCauCapLai, maThe: string): Promise<string> {
+    const hienTai = (await this.server.dsCapLai('DA_DUYET')).find(x => x.id === y.id);
+    if (!hienTai) throw new LoiServer(`Yêu cầu cấp lại #${y.id} không còn ở trạng thái đã duyệt`);
+    let maLenh = hienTai.maLenhChuyen;
+    let soTien = hienTai.soDuChuyen ?? 0;
+    if (!hienTai.maTheMoi) {
+      const kq = await this.server.capLaiTheMoi(y.id, maThe, hexSangBase64(await this.the.khoaCongKhai()));
+      maLenh = kq.maLenh;
+      soTien = kq.soTien;
+    } else if (hienTai.maTheMoi !== maThe) {
+      throw new LoiBridge(`Yêu cầu đã gắn với thẻ ${hienTai.maTheMoi}, không phải thẻ trên đầu đọc`);
+    }
+    if (maLenh) {
+      const t = await this.the.trangThai();
+      const bn = t.maLenhCuoi === maLenh ? await this.the.bienNhanCuoi() : await this.the.nap(soTien, maLenh);
+      if (!bn) throw new LoiBridge('Không đọc được biên nhận chuyển số dư');
+      await this.server.guiBienNhan(bn.hex);
+    }
+    await this.server.hoanTatCapLai(y.id);
+    this.capLai.set(null);
+    this.choDangKy.set(null);
+    return `Cấp lại xong: thẻ ${maThe} nhận ${dinhDangTien(soTien)} từ thẻ ${y.maTheCu} (thẻ cũ ngừng dùng).`;
+  }
+
+  /**
+   * Thu hoi (admin): dong bo bien nhan cuoi, the cap nonce, server kiem so du = 0 (hoac hoan tien) va ky
+   * "EVX1" | ma the | nonce, the kiem roi tu xoa sach thanh the trang dung lai duoc.
+   */
+  thuHoiThe() {
+    return this.chay(async () => {
+      try {
+        const cu = await this.the.bienNhanCuoi();
+        if (cu) await this.server.guiBienNhan(cu.hex);
+      } catch { /* the bi khoa / chua co bien nhan: server van kiem so du cua minh */ }
+      const n = await this.the.layNonceThuHoi();
+      const ky = await this.server.thuHoiThe(n.maThe, n.nonce, this.hoanTienKhiThuHoi);
+      await this.the.thuHoi(ky.chuKy);
+      this.hoanTienKhiThuHoi = false;
+      this.daXacThuc.set(false);
+      this.vi.set(null);
+      await this.lamMoi();
+      return `Đã thu hồi thẻ ${n.maThe}: thẻ đã xóa sạch, phát hành lại được với mã mới.`;
+    });
+  }
 
   // ---- Quen PIN: admin khoi phuc master key (giu nguyen du lieu tren the) ----
   lyDoKhoiPhuc = '';
@@ -174,6 +277,11 @@ export class QuayComponent implements OnInit {
   kqXacThucThe = signal<{ that: boolean; noiDung: string } | null>(null);
 
   async ngOnInit() {
+    try {
+      this.dsTinh.set(await this.server.dsTinh());
+    } catch {
+      this.dsTinh.set([]); // chua dang nhap / server tat: van doc the duoc
+    }
     await this.lamMoi();
   }
 
@@ -211,7 +319,8 @@ export class QuayComponent implements OnInit {
     return this.chay(async () => {
       // Khoa cong khai THAT cua server: the ma ban du phong master key bang khoa nay (de admin khoi phuc khi quen PIN)
       const khoaServer = await this.server.khoaServer();
-      const kq = await this.the.phatHanh(this.maThe.trim().toUpperCase(), khoaServer);
+      const maThe = await this.server.capMaThe(this.maTinh);   // server cap ma, khong trung
+      const kq = await this.the.phatHanh(maThe, khoaServer);
       this.phatHanhXong.set(kq);
       this.daXacThuc.set(false);
       this.choDangKy.set(kq.maThe);
@@ -243,7 +352,10 @@ export class QuayComponent implements OnInit {
       await this.the.ghiHoSo(this.hoSo);
       await this.the.ghiAnh(this.anh());
       let kq = this.anh() ? 'Đã ghi hồ sơ và ảnh lên thẻ.' : 'Đã ghi hồ sơ lên thẻ (không có ảnh).';
-      if (this.choDangKy()) kq += ' ' + (await this.dangKyLenServer());
+      const y = this.capLai();
+      const ma = this.choDangKy();
+      if (y && ma) kq += ' ' + (await this.hoanTatCapLai(y, ma));
+      else if (ma) kq += ' ' + (await this.dangKyLenServer());
       return kq;
     });
   }
@@ -276,7 +388,11 @@ export class QuayComponent implements OnInit {
 
   /** Nut "Gui lai len server": khong ISSUE lai the. */
   guiLaiServer() {
-    return this.chay(() => this.dangKyLenServer());
+    return this.chay(() => {
+      const y = this.capLai();
+      const ma = this.choDangKy();
+      return y && ma ? this.hoanTatCapLai(y, ma) : this.dangKyLenServer();
+    });
   }
 
   /** Doc so du tren the (can PIN). */
@@ -410,6 +526,7 @@ export class QuayComponent implements OnInit {
       this.daXacThuc.set(false);
       this.phatHanhXong.set(null);
       this.choDangKy.set(null);
+      this.capLai.set(null);
       this.vi.set(null);
       this.ketQuaNap.set(null);
       this.hoSo = { ...HO_SO_TRONG };

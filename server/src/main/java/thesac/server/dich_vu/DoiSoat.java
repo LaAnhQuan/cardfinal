@@ -16,6 +16,7 @@ import thesac.server.LoiNghiepVu;
 import thesac.server.du_lieu.BienNhan;
 import thesac.server.du_lieu.BienNhanRepository;
 import thesac.server.du_lieu.KetQuaDoiSoat;
+import thesac.server.du_lieu.TrangThaiThe;
 import thesac.server.du_lieu.LenhNap;
 import thesac.server.du_lieu.LenhNapRepository;
 import thesac.server.du_lieu.PhienSac;
@@ -26,21 +27,22 @@ import thesac.server.du_lieu.TrangThaiPhien;
 
 /**
  * Nhan bien nhan the gui len va doi soat (TK buoc 1 muc 8.5), trong mot transaction:
- * 1. tach 46 byte; 2. trung (ma the, counter): dung byte → DA_NHAN, khac → CAN_XEM khong tinh;
+ * 1. tach 50 byte; 2. trung (ma the, counter): dung byte → DA_NHAN, khac → CAN_XEM khong tinh;
  * 3. luu, kiem lenh/phien; 4. counter moi hon thi cap nhat so du, tong chi, hang; 5. lenh DA_NAP / phien KET_THUC.
- * 1b (sau hop 16/12). Kiem chu ky cua THE (SHA256withRSA tren 46 byte) bang khoa cong khai luu luc dang ky the.
+ * 1b (sau hop 16/12). Kiem chu ky cua THE (SHA256withRSA tren 50 byte) bang khoa cong khai luu luc dang ky the.
  *     Thieu hoac sai chu ky: KHONG ghi nhan (khong luu, khong doi so du), tra CAN_XEM va ghi nhat ky CANH_BAO.
  */
 @Service
 public class DoiSoat {
-    static final int DAI_BIEN_NHAN = 46;
+    static final int DAI_BIEN_NHAN = 50;
+    static final int PHIEN_BAN = 2;   // 2: ma the 12 chu so
     static final int DAI_CHU_KY = 128;
     static final int LOAI_NAP = 1;
     static final int LOAI_SAC = 2;
     private static final int DAI_GHI_CHU = 255;
     private static final String[] TEN_HANG = { "Standard", "Silver", "Gold" };
 
-    /** Cac truong cua bien nhan 46 byte (data-model.md muc 2), so khong dau. */
+    /** Cac truong cua bien nhan 50 byte (data-model.md muc 2), so khong dau. */
     record DuLieuBienNhan(int phienBan, int loai, String maThe, long counter, long maThamChieu, long maTram,
                           long soTien, long wh, long soDuSau, long tongChiSau, long thoiDiem) {}
 
@@ -66,7 +68,7 @@ public class DoiSoat {
         byte[] du = docHex(hex);
         byte[] goc = Arrays.copyOf(du, DAI_BIEN_NHAN);
         DuLieuBienNhan b = tach(goc);
-        if (b.phienBan() != 1) throw LoiNghiepVu.saiDuLieu("Phiên bản biên nhận phải là 1");
+        if (b.phienBan() != PHIEN_BAN) throw LoiNghiepVu.saiDuLieu("Phiên bản biên nhận phải là " + PHIEN_BAN);
         if (b.loai() != LOAI_NAP && b.loai() != LOAI_SAC) throw LoiNghiepVu.saiDuLieu("Loại biên nhận lạ: " + b.loai());
         if (b.counter() == 0) throw LoiNghiepVu.saiDuLieu("Counter trên biên nhận phải lớn hơn 0");
         if (b.maTram() > Integer.MAX_VALUE) throw LoiNghiepVu.saiDuLieu("Mã trạm trên biên nhận không hợp lệ");
@@ -102,8 +104,13 @@ public class DoiSoat {
         boolean canXem = !loi.isEmpty();
         List<String> ghiChu = new ArrayList<>(loi);
 
-        // 4. Counter
-        if (b.counter() > the.getCounterCuoi()) {
+        // 4. Counter. The cu da cap lai / thu hoi: luu de doi chieu nhung KHONG doi so du (so du da chuyen di).
+        boolean daChuyen = the.getTrangThai() == TrangThaiThe.DA_CAP_LAI || the.getTrangThai() == TrangThaiThe.THU_HOI;
+        if (daChuyen) {
+            canXem = true;
+            ghiChu.add("Đến sau khi thẻ đã " + (the.getTrangThai() == TrangThaiThe.THU_HOI ? "thu hồi" : "cấp lại sang "
+                + the.getCapLaiSang()) + ": không đổi số dư");
+        } else if (b.counter() > the.getCounterCuoi()) {
             long tu = the.getCounterCuoi() + 1;
             long den = b.counter() - 1;
             if (den >= tu) ghiChu.add(tu == den ? "Thiếu counter " + tu : "Thiếu counter " + tu + "–" + den);
@@ -192,7 +199,7 @@ public class DoiSoat {
         if (p.getKetThucLuc() == null) p.setKetThucLuc(LocalDateTime.now());
     }
 
-    /** Hex 46 hoac 174 byte (bo khoang trang). */
+    /** Hex 50 hoac 178 byte (bo khoang trang). */
     static byte[] docHex(String hex) {
         if (hex == null || hex.isBlank()) throw LoiNghiepVu.saiDuLieu("Thiếu hex biên nhận");
         String s = hex.replaceAll("\\s", "");
@@ -203,16 +210,16 @@ public class DoiSoat {
             throw LoiNghiepVu.saiDuLieu("Biên nhận không phải chuỗi hex hợp lệ");
         }
         if (du.length != DAI_BIEN_NHAN && du.length != DAI_BIEN_NHAN + DAI_CHU_KY)
-            throw LoiNghiepVu.saiDuLieu("Biên nhận phải dài 46 hoặc 174 byte (nhận " + du.length + " byte)");
+            throw LoiNghiepVu.saiDuLieu("Biên nhận phải dài " + DAI_BIEN_NHAN + " hoặc " + (DAI_BIEN_NHAN + DAI_CHU_KY) + " byte (nhận " + du.length + " byte)");
         return du;
     }
 
-    /** Tach 46 byte, big-endian khong dau. */
+    /** Tach 50 byte, big-endian khong dau (ma the 12 byte ASCII). */
     static DuLieuBienNhan tach(byte[] b) {
         ByteBuffer r = ByteBuffer.wrap(b);
         int phienBan = r.get() & 0xFF;
         int loai = r.get() & 0xFF;
-        byte[] ma = new byte[8];
+        byte[] ma = new byte[12];
         r.get(ma);
         String maThe = new String(ma, StandardCharsets.US_ASCII);
         long counter = Integer.toUnsignedLong(r.getInt());

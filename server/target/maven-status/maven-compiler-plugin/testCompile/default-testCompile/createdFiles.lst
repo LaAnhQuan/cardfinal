@@ -1,5 +1,7 @@
 thesac\server\BienNhanMau.class
 thesac\server\XacThucTheTest.class
+thesac\server\MaTheTest.class
+thesac\server\CapLaiTest.class
 thesac\server\HoTroPhien.class
 thesac\server\XacThucTheTest$TheMau.class
 thesac\server\CauHinhFlywayTest.class

@@ -26,6 +26,16 @@ public class HoSo
 		ivAnh = new byte[16];
 	}
 
+	// Xoa ho so va anh (REVOKE va ISSUE).
+	void xoa()
+	{
+		coHoSo = false;
+		doDaiAnh = 0;
+		Util.arrayFillNonAtomic(maHoSo, (short) 0, (short) maHoSo.length, (byte) 0);
+		Util.arrayFillNonAtomic(ivAnh, (short) 0, (short) 16, (byte) 0);
+		Util.arrayFillNonAtomic(anh, (short) 0, (short) anh.length, (byte) 0);
+	}
+
 	short doDaiAnh()
 	{
 		return doDaiAnh;

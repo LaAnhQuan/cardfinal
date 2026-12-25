@@ -56,7 +56,12 @@ public class BoLocPhanQuyen extends OncePerRequestFilter {
         if (duong.startsWith("/api/phien")) return TRAM;                         // tao/tien do/ket thuc phien
         if (duong.startsWith("/api/lenh-nap")) return QUAY;                      // nap tien
         if (duong.equals("/api/the")) return QUAY;                               // dang ky the, danh sach
+        if (duong.equals("/api/the/tinh")) return NOI_BO;                        // danh sach tinh (ma the)
         if (duong.startsWith("/api/the/") && duong.endsWith("/khoa")) return ADMIN; // danh sach den
+        if (duong.startsWith("/api/the/") && duong.endsWith("/thu-hoi")) return ADMIN; // thu hoi: server ky xoa the
+        if (duong.startsWith("/api/cap-lai/") && (duong.endsWith("/duyet") || duong.endsWith("/tu-choi")))
+            return ADMIN;                                                        // cap lai: admin duyet
+        if (duong.startsWith("/api/cap-lai")) return QUAY;                       // cap lai: tao, the moi, hoan tat
         if (duong.startsWith("/api/the/")) return get ? NOI_BO : QUAY;          // xem so du; tao tai khoan, mo khoa
         if (duong.equals("/api/bien-nhan")) return get ? ADMIN : NOI_BO;         // gui: tram+quay; xem: admin
         return ADMIN;                                                            // con lai: chi admin

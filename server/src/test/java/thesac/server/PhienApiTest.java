@@ -71,7 +71,7 @@ class PhienApiTest extends HoTroPhien {
 
     @Test
     void theHoacTramLa404() throws Exception {
-        goiPost("/api/phien", Map.of("maThe", "EV999996", "maTram", 1), 404);
+        goiPost("/api/phien", Map.of("maThe", "096999999962", "maTram", 1), 404);
         goiPost("/api/phien", Map.of("maThe", taoTheCoSoDu(500_000, 0, 0), "maTram", 9999), 404);
         goiPost("/api/phien", Map.of("maThe", taoTheCoSoDu(500_000, 0, 0)), 400);
     }

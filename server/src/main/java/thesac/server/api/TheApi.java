@@ -19,8 +19,11 @@ class TheApi {
     private final DichVuThe dv;
     private final TheRepository repo;
     private final thesac.server.bao_mat.DichVuNguoiDung dvNguoiDung;
+    private final thesac.server.dich_vu.DichVuMaThe dvMa;
 
-    TheApi(DichVuThe dv, TheRepository repo, thesac.server.bao_mat.DichVuNguoiDung dvNguoiDung) {
+    TheApi(DichVuThe dv, TheRepository repo, thesac.server.bao_mat.DichVuNguoiDung dvNguoiDung,
+           thesac.server.dich_vu.DichVuMaThe dvMa) {
+        this.dvMa = dvMa;
         this.dv = dv;
         this.repo = repo;
         this.dvNguoiDung = dvNguoiDung;
@@ -48,6 +51,19 @@ class TheApi {
     @PostMapping
     Map<String, Object> dangKy(@RequestBody YeuCauDangKy v) {
         return TraLoi.ok(Map.of("maThe", dv.dangKy(v.maThe(), v.khoaCongKhai(), v.hoSo())));
+    }
+
+    record YeuCauCapMa(String maTinh) {}
+
+    /** Quay xin ma the moi (12 chu so) cho tinh da chon, truoc khi ISSUE. */
+    @PostMapping("/cap-ma")
+    Map<String, Object> capMa(@RequestBody YeuCauCapMa v) {
+        return TraLoi.ok(Map.of("maThe", dvMa.capMa(v.maTinh())));
+    }
+
+    @GetMapping("/tinh")
+    Map<String, Object> dsTinh() {
+        return TraLoi.ok(Map.of("tinh", dvMa.dsTinh()));
     }
 
     record YeuCauTaiKhoan(String tenDangNhap, String matKhau) {}

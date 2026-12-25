@@ -173,7 +173,7 @@ class KhoiPhucTest extends HoTroTest {
         taoYeuCau(t.maThe(), nv);
         token = nv;
         goiPost("/api/khoi-phuc", Map.of("maThe", t.maThe(), "lyDo", "lần 2"), 409);
-        goiPost("/api/khoi-phuc", Map.of("maThe", "EV999997", "lyDo", "x"), 404);
+        goiPost("/api/khoi-phuc", Map.of("maThe", "096999999970", "lyDo", "x"), 404);
         goiPost("/api/khoi-phuc", Map.of("maThe", t.maThe(), "lyDo", " "), 400);
     }
 

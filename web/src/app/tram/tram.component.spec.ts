@@ -5,12 +5,12 @@ import { BienNhan, LoiBridge, TheService, TrangThaiThe } from '../the.service';
 import { LoiServer, ServerService, tinhTien } from '../server.service';
 
 const TT: TrangThaiThe = {
-  trangThai: 2, tenTrangThai: 'HOAT_DONG', lanPin: 5, maThe: 'EV000001', cheDo: 'jCardSim',
+  trangThai: 2, tenTrangThai: 'HOAT_DONG', lanPin: 5, maThe: '001260000011', cheDo: 'jCardSim',
   hang: 0, coPhien: false, counter: 1, maLenhCuoi: '1',
 };
 
 function bnSac(maPhien: string, soTien: number, wh: number, soDuSau: number): BienNhan {
-  return { hex: 'CD', loai: 2, maThe: 'EV000001', counter: 2, maThamChieu: maPhien, maTram: 1,
+  return { hex: 'CD', loai: 2, maThe: '001260000011', counter: 2, maThamChieu: maPhien, maTram: 1,
     soTien, wh, soDuSau, tongChiSau: soTien, thoiDiem: 1 };
 }
 
@@ -27,10 +27,10 @@ function theGia(soDu = 500000, coPhien = false) {
     batDauPhien: Promise.resolve(),
     ketThucPhien: Promise.resolve(bnSac('55', 12500, 3500, 487500)),
     rutThe: Promise.resolve(),
-    theGia: Promise.resolve({ the: [{ so: 1, maThe: 'EV000001', dangCam: true }], cheDo: 'jCardSim' }),
+    theGia: Promise.resolve({ the: [{ so: 1, maThe: '001260000011', dangCam: true }], cheDo: 'jCardSim' }),
     camTheGia: Promise.resolve(),
     rutTheRa: Promise.resolve(),
-    kyThachThuc: Promise.resolve({ maThe: 'EV000001', chuKy: 'AB'.repeat(128) }),
+    kyThachThuc: Promise.resolve({ maThe: '001260000011', chuKy: 'AB'.repeat(128) }),
   });
 }
 
@@ -44,11 +44,11 @@ function serverGia() {
     tienDo: Promise.resolve({ soTien: 0 }),
     ketThucPhien: Promise.resolve(12500),
     huyPhien: Promise.resolve(),
-    phien: Promise.resolve({ trangThai: 'DANG_SAC' as const, maThe: 'EV000001', maTram: 1, giaKwh: 3858,
+    phien: Promise.resolve({ trangThai: 'DANG_SAC' as const, maThe: '001260000011', maTram: 1, giaKwh: 3858,
       phanTramGiam: 0, whCuoi: 2000, soTien: null }),
     guiBienNhan: Promise.resolve({ ketQua: 'HOP_LE' as const, ghiChu: null, soDuServer: 487500 }),
     taoThachThuc: Promise.resolve({ maThachThuc: '3', thachThuc: '00112233445566778899AABBCCDDEEFF', hanGiay: 60 }),
-    kiemChuKyThe: Promise.resolve({ thatThe: true, maThe: 'EV000001', trangThai: 'HOAT_DONG' }),
+    kiemChuKyThe: Promise.resolve({ thatThe: true, maThe: '001260000011', trangThai: 'HOAT_DONG' }),
   });
 }
 
@@ -118,7 +118,7 @@ describe('TramComponent', () => {
     const f = await tao(the, server);
     await f.componentInstance.camThe();
     f.detectChanges();
-    expect(server.taoThachThuc).toHaveBeenCalledWith('EV000001');
+    expect(server.taoThachThuc).toHaveBeenCalledWith('001260000011');
     expect(the.kyThachThuc).toHaveBeenCalledWith('00112233445566778899AABBCCDDEEFF');
     expect(server.kiemChuKyThe).toHaveBeenCalledWith('3', 'AB'.repeat(128));
     expect(f.componentInstance.buoc()).toBe('pin');
@@ -128,8 +128,8 @@ describe('TramComponent', () => {
   it('the gia: chan ngay, khong cho nhap PIN', async () => {
     const the = theGia();
     const server = serverGia();
-    server.kiemChuKyThe.and.returnValue(Promise.resolve({ thatThe: false, maThe: 'EV000001',
-      lyDo: 'Chữ ký sai: thẻ giả hoặc không phải thẻ EV000001' }));
+    server.kiemChuKyThe.and.returnValue(Promise.resolve({ thatThe: false, maThe: '001260000011',
+      lyDo: 'Chữ ký sai: thẻ giả hoặc không phải thẻ 001260000011' }));
     const f = await tao(the, server);
     await f.componentInstance.camThe();
     expect(f.componentInstance.buoc()).toBe('cam');
@@ -140,7 +140,7 @@ describe('TramComponent', () => {
   it('the bao mat hoac chua dang ky: chan', async () => {
     const the = theGia();
     const server = serverGia();
-    server.kiemChuKyThe.and.returnValue(Promise.resolve({ thatThe: true, maThe: 'EV000001', trangThai: 'BAO_MAT' }));
+    server.kiemChuKyThe.and.returnValue(Promise.resolve({ thatThe: true, maThe: '001260000011', trangThai: 'BAO_MAT' }));
     const f = await tao(the, server);
     await f.componentInstance.camThe();
     expect(f.componentInstance.buoc()).toBe('cam');
@@ -162,7 +162,7 @@ describe('TramComponent', () => {
     expect(c.pin).toBe('');
 
     await c.batDau();
-    expect(server.taoPhien).toHaveBeenCalledWith('EV000001', 1);
+    expect(server.taoPhien).toHaveBeenCalledWith('001260000011', 1);
     expect(the.batDauPhien).toHaveBeenCalledWith('55', 1);
     expect(server.batDauPhien).toHaveBeenCalledWith('55');
     expect(c.buoc()).toBe('dang-sac');

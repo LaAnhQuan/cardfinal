@@ -19,7 +19,7 @@ public class ThachThuc {
     private Long id;
 
     @JdbcTypeCode(SqlTypes.CHAR)
-    @Column(name = "ma_the", length = 8, nullable = false)
+    @Column(name = "ma_the", length = 12, nullable = false)
     private String maThe;
 
     @JdbcTypeCode(SqlTypes.BINARY)

@@ -75,3 +75,7 @@ small.qua { color: var(--do); font-weight: 600; }
 .kq-DA_NHAN { color: #1d4ed8; }
 .kq-CAN_XEM { color: #b45309; }
 .loi-chu { color: var(--do); }
+.chon { display: block; margin: 6px 0 10px; }
+.chon input { display: inline; width: auto; }
+.canh-bao-chu { color: #b45309; font-weight: 600; }
+button.nguy-hiem { background: #b91c1c; color: #fff; }

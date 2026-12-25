@@ -19,7 +19,7 @@ import org.hibernate.type.SqlTypes;
 public class The {
     @Id
     @JdbcTypeCode(SqlTypes.CHAR)
-    @Column(name = "ma_the", length = 8)
+    @Column(name = "ma_the", length = 12)
     private String maThe;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
@@ -50,6 +50,14 @@ public class The {
     @Column(name = "tao_luc", nullable = false)
     private LocalDateTime taoLuc;
 
+    @JdbcTypeCode(SqlTypes.CHAR)
+    @Column(name = "cap_lai_tu", length = 12)
+    private String capLaiTu;
+
+    @JdbcTypeCode(SqlTypes.CHAR)
+    @Column(name = "cap_lai_sang", length = 12)
+    private String capLaiSang;
+
     /** Ly do admin khoa the (danh sach den); null khi khong bi khoa. */
     @Column(name = "ly_do_khoa", length = 200)
     private String lyDoKhoa;
@@ -72,6 +80,10 @@ public class The {
     public void setCounterCuoi(long v) { counterCuoi = v; }
     public LocalDateTime getTaoLuc() { return taoLuc; }
     public String getLyDoKhoa() { return lyDoKhoa; }
+    public String getCapLaiTu() { return capLaiTu; }
+    public void setCapLaiTu(String v) { capLaiTu = v; }
+    public String getCapLaiSang() { return capLaiSang; }
+    public void setCapLaiSang(String v) { capLaiSang = v; }
     public void setLyDoKhoa(String v) { lyDoKhoa = v; }
     public void setTaoLuc(LocalDateTime v) { taoLuc = v; }
 }

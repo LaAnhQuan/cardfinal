@@ -19,7 +19,7 @@ public class PhienSac {
     private Long maPhien;
 
     @JdbcTypeCode(SqlTypes.CHAR)
-    @Column(name = "ma_the", length = 8, nullable = false)
+    @Column(name = "ma_the", length = 12, nullable = false)
     private String maThe;
 
     @Column(name = "ma_tram", nullable = false)

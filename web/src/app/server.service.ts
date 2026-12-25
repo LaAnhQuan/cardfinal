@@ -15,7 +15,7 @@ export interface TheServer {
   hang: number;
   counterCuoi: number;
   phienDangMo: string | null;
-  trangThai?: 'HOAT_DONG' | 'BAO_MAT';
+  trangThai?: 'HOAT_DONG' | 'BAO_MAT' | 'KHOA' | 'DA_CAP_LAI' | 'THU_HOI';
 }
 
 export interface Tram {
@@ -70,7 +70,7 @@ export interface HoSoCuaToi {
 
 export interface TheCuaToi {
   maThe: string;
-  trangThai: 'HOAT_DONG' | 'BAO_MAT';
+  trangThai: 'HOAT_DONG' | 'BAO_MAT' | 'KHOA' | 'DA_CAP_LAI' | 'THU_HOI';
   soDu: number;
   tongChi: number;
   hang: number;
@@ -99,6 +99,29 @@ export interface NapCuaToi {
   hinhThuc: 'TIEN_MAT' | 'QR';
   trangThai: 'TAO' | 'DA_NAP' | 'HUY';
   taoLuc: string;
+}
+
+export interface YeuCauCapLai {
+  id: string;
+  maTheCu: string;
+  lyDo: string;
+  trangThai: 'CHO_DUYET' | 'DA_DUYET' | 'TU_CHOI' | 'DA_XONG';
+  nguoiTao: string;
+  taoLuc: string;
+  nguoiDuyet: string | null;
+  ghiChuDuyet: string | null;
+  soDuChuyen: number | null;
+  maTheMoi: string | null;
+  maLenhChuyen: string | null;
+}
+
+export const TEN_TRANG_THAI_CAP_LAI: Record<YeuCauCapLai['trangThai'], string> = {
+  CHO_DUYET: 'Chờ admin duyệt', DA_DUYET: 'Đã duyệt, chờ cấp thẻ mới', TU_CHOI: 'Bị từ chối', DA_XONG: 'Đã cấp lại xong',
+};
+
+export interface Tinh {
+  maTinh: string;
+  ten: string;
 }
 
 export interface TramQuanTri {
@@ -283,6 +306,36 @@ export class ServerService {
   datHoatDong(id: number, hoatDong: boolean) {
     return this.goi<void>('POST', `/nguoi-dung/${id}/${hoatDong ? 'mo' : 'khoa'}`);
   }
+  // ---- Ma the 12 chu so theo tinh (server cap) ----
+  async dsTinh(): Promise<Tinh[]> { return (await this.goi<{ tinh: Tinh[] }>('GET', '/the/tinh')).tinh; }
+  async capMaThe(maTinh: string): Promise<string> {
+    return (await this.goi<{ maThe: string }>('POST', '/the/cap-ma', { maTinh })).maThe;
+  }
+
+  // ---- 7b: cap lai the (chuyen so du) va thu hoi ----
+  taoCapLai(maTheCu: string, lyDo: string) { return this.goi<YeuCauCapLai>('POST', '/cap-lai', { maTheCu, lyDo }); }
+  async dsCapLai(trangThai?: string): Promise<YeuCauCapLai[]> {
+    const q = trangThai ? `?trangThai=${encodeURIComponent(trangThai)}` : '';
+    return (await this.goi<{ yeuCau: YeuCauCapLai[] }>('GET', '/cap-lai' + q)).yeuCau;
+  }
+  /** Ho so chu the cua the cu (server luu), de ghi lai len the moi. */
+  async hoSoCapLai(id: string): Promise<HoSoThe> {
+    const h = await this.goi<Partial<Record<keyof HoSoThe, string | null>>>('GET', `/cap-lai/${id}/ho-so`);
+    return { hoTen: h.hoTen ?? '', soDienThoai: h.soDienThoai ?? '', bienSo: h.bienSo ?? '', loaiXe: h.loaiXe ?? '',
+      congSac: h.congSac ?? '' };
+  }
+  duyetCapLai(id: string, ghiChu: string) { return this.goi<YeuCauCapLai>('POST', `/cap-lai/${id}/duyet`, { ghiChu }); }
+  tuChoiCapLai(id: string, ghiChu: string) { return this.goi<YeuCauCapLai>('POST', `/cap-lai/${id}/tu-choi`, { ghiChu }); }
+  capLaiTheMoi(id: string, maThe: string, khoaCongKhai: string) {
+    return this.goi<{ maThe: string; maLenh: string | null; soTien: number }>('POST', `/cap-lai/${id}/the-moi`,
+      { maThe, khoaCongKhai });
+  }
+  hoanTatCapLai(id: string) { return this.goi<YeuCauCapLai>('POST', `/cap-lai/${id}/hoan-tat`); }
+  /** Admin: server ky lenh xoa the "EVX1" | ma the | nonce. hoanTien: tra so du con lai bang tien mat. */
+  thuHoiThe(maThe: string, nonce: string, hoanTien: boolean) {
+    return this.goi<{ maThe: string; chuKy: string }>('POST', `/the/${maThe}/thu-hoi`, { nonce, hoanTien });
+  }
+
   // ---- Khoi phuc the (quen ma): khoa server va yeu cau khoi phuc ----
   /** Modulus khoa cong khai server (hex 128 byte) de phat hanh the. */
   async khoaServer(): Promise<string> {
@@ -391,6 +444,12 @@ export function hexSangBase64(hex: string): string {
 }
 
 export const TEN_HANG = ['Standard', 'Silver', 'Gold'];
+
+/** Ma the 12 so de doc: "001 26 000001 1" (tinh | nam | so thu tu | so kiem tra). */
+export function dinhDangMaThe(ma: string | null | undefined): string {
+  if (!ma || ma.length !== 12) return ma ?? '';
+  return `${ma.substring(0, 3)} ${ma.substring(3, 5)} ${ma.substring(5, 11)} ${ma.substring(11)}`;
+}
 export const GIAM_THEO_HANG = [0, 5, 10];
 
 export function dinhDangTien(v: number | null | undefined): string {

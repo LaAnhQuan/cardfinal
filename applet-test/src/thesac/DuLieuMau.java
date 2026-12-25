@@ -4,7 +4,7 @@ import java.util.Arrays;
 
 /** Du lieu ISSUE mau dung chung cho cac test. */
 final class DuLieuMau {
-    static final String MA_THE = "EV000001";
+    static final String MA_THE = "001260000011"; // tinh 001, nam 26, so 000001, Luhn 1
     /** PIN mac dinh the tu dat khi phat hanh (khong co PUK). */
     static final String PIN_TAM = "111111";
     static final String PIN_MOI = "654321";
@@ -26,11 +26,11 @@ final class DuLieuMau {
         }
     }
 
-    /** 136 byte: ma the 8 | modulus server 128. */
+    /** 140 byte: ma the 12 | modulus server 128. */
     static byte[] issue(String maThe) {
-        byte[] d = new byte[136];
-        System.arraycopy(maThe.getBytes(), 0, d, 0, 8);
-        System.arraycopy(KHOA_SERVER, 0, d, 8, 128);
+        byte[] d = new byte[140];
+        System.arraycopy(maThe.getBytes(), 0, d, 0, Math.min(12, maThe.length()));
+        System.arraycopy(KHOA_SERVER, 0, d, 12, 128);
         return d;
     }
 

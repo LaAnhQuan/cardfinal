@@ -102,7 +102,7 @@ class CuaToiTest extends HoTroTest {
         token = null;
         goiPost("/api/the/" + ma + "/tai-khoan", Map.of("tenDangNhap", "trung" + SO.incrementAndGet(),
             "matKhau", "matkhau-chu"), 409);
-        goiPost("/api/the/EV999999/tai-khoan", Map.of("tenDangNhap", "khong" + SO.incrementAndGet(),
+        goiPost("/api/the/096999999996/tai-khoan", Map.of("tenDangNhap", "khong" + SO.incrementAndGet(),
             "matKhau", "matkhau-chu"), 404);
         goiPost("/api/nguoi-dung", Map.of("tenDangNhap", "thieuthe", "hoTen", "x", "matKhau", "12345678",
             "vaiTro", "CHU_THE"), 400);

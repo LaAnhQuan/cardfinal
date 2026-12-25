@@ -35,18 +35,18 @@ final class DichVuThe {
     SoKhoaThe soKhoa() { return soKhoa; }
 
     synchronized Map<String, Object> trangThai() {
-        byte[] r = gui(0x01, null, 0x19, "");
+        byte[] r = gui(0x01, null, DAI_STATUS, "");
         int tt = r[0] & 0xFF;
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("trangThai", tt);
         m.put("tenTrangThai", tt < TEN_TRANG_THAI.length ? TEN_TRANG_THAI[tt] : "?");
         m.put("lanPin", (int) r[1]);
-        m.put("maThe", tt == 0 ? null : new String(r, 4, 8, StandardCharsets.US_ASCII));
+        m.put("maThe", tt == 0 ? null : new String(r, 4, DAI_MA_THE, StandardCharsets.US_ASCII));
         // Moc 3 buoc 1
         m.put("hang", (int) r[3]);
-        m.put("coPhien", r[12] != 0);
-        m.put("counter", BienNhan.so4(r, 13));
-        m.put("maLenhCuoi", Long.toUnsignedString(BienNhan.so8(r, 17)));
+        m.put("coPhien", r[16] != 0);
+        m.put("counter", BienNhan.so4(r, 17));
+        m.put("maLenhCuoi", Long.toUnsignedString(BienNhan.so8(r, 21)));
         return m;
     }
 
@@ -62,8 +62,8 @@ final class DichVuThe {
      * (the phat hanh nhu vay KHONG khoi phuc duoc).
      */
     synchronized Map<String, Object> phatHanh(String maThe, String modulusServerHex) {
-        if (maThe == null || !maThe.matches("EV\\d{6}"))
-            throw new LoiThe(400, "Mã thẻ phải có dạng EV + 6 chữ số, ví dụ EV000001");
+        if (!laMaThe(maThe))
+            throw new LoiThe(400, "Mã thẻ phải gồm 12 chữ số (tỉnh 3 | năm 2 | số thứ tự 6 | số kiểm tra), do server cấp");
         byte[] mod = modulusServer;
         if (modulusServerHex != null && !modulusServerHex.isBlank()) {
             try {
@@ -74,9 +74,9 @@ final class DichVuThe {
             if (mod.length != 128 || (mod[0] & 0x80) == 0)
                 throw new LoiThe(400, "Khóa server phải là modulus RSA-1024 (128 byte hex)");
         }
-        byte[] d = new byte[136];
+        byte[] d = new byte[DAI_MA_THE + 128];
         chep(maThe, d, 0);
-        System.arraycopy(mod, 0, d, 8, 128);
+        System.arraycopy(mod, 0, d, DAI_MA_THE, 128);
         gui(0x02, d, -1, "Thẻ này đã được phát hành rồi");
         // Moc 2: ghi nho khoa cong khai cua the de xac thuc the ve sau
         soKhoa.luu(maThe, gui(0x03, null, 0x80, "Thẻ chưa phát hành"));
@@ -91,11 +91,11 @@ final class DichVuThe {
 
     /** Lay nonce | ban du phong K tu the (khong can PIN) de gui len server. */
     synchronized Map<String, Object> layDuLieuKhoiPhuc() {
-        byte[] tt = gui(0x01, null, 0x19, "");
+        byte[] tt = gui(0x01, null, DAI_STATUS, "");
         if (tt[0] == 0) throw new LoiThe(409, "Thẻ chưa phát hành", "6985", null);
         byte[] d = gui(0x50, null, 0x90, "Thẻ chưa phát hành");
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("maThe", new String(tt, 4, 8, StandardCharsets.US_ASCII));
+        m.put("maThe", new String(tt, 4, DAI_MA_THE, StandardCharsets.US_ASCII));
         m.put("duLieuThe", Hex.sang(d));
         return m;
     }
@@ -115,6 +115,30 @@ final class DichVuThe {
             if ("6982".equals(e.sw))
                 throw new LoiThe(409, "Thẻ từ chối: chữ ký server không hợp lệ hoặc không phải cho thẻ này. "
                     + "Lấy lại dữ liệu khôi phục rồi làm lại", "6982", null);
+            throw e;
+        }
+    }
+
+    /** 7b thu hoi: the cap nonce 16 byte (dung mot lan). Tra maThe + nonce hex de web xin chu ky server. */
+    synchronized Map<String, Object> layNonceThuHoi() {
+        byte[] tt = gui(0x01, null, DAI_STATUS, "");
+        if (tt[0] == 0) throw new LoiThe(409, "Thẻ trắng, không có gì để thu hồi", "6985", null);
+        byte[] n = gui(0x52, null, 16, "Thẻ trắng, không có gì để thu hồi");
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("maThe", new String(tt, 4, DAI_MA_THE, StandardCharsets.US_ASCII));
+        m.put("nonce", Hex.sang(n));
+        return m;
+    }
+
+    /** 7b thu hoi: gui chu ky server "EVX1" | ma the | nonce. The kiem roi tu xoa sach ve the trang. */
+    synchronized void thuHoi(String chuKyHex) {
+        byte[] ck = hex128(chuKyHex, "chuKy");
+        try {
+            gui(0x53, ck, -1, "Thẻ chưa sẵn sàng thu hồi (đã rút thẻ?): lấy nonce mới rồi làm lại");
+        } catch (LoiThe e) {
+            if ("6982".equals(e.sw))
+                throw new LoiThe(409, "Thẻ từ chối: chữ ký thu hồi của server không hợp lệ. Lấy nonce mới rồi làm lại",
+                    "6982", null);
             throw e;
         }
     }
@@ -199,9 +223,9 @@ final class DichVuThe {
      * co server; luong chinh tu hop 16/12 la kyThachThuc (server sinh va kiem). Khong can PIN.
      */
     synchronized Map<String, Object> xacThucThe() {
-        byte[] tt = gui(0x01, null, 0x19, "");
+        byte[] tt = gui(0x01, null, DAI_STATUS, "");
         if (tt[0] == 0) throw new LoiThe(409, "Thẻ chưa phát hành, không xác thực được", "6985", null);
-        String maThe = new String(tt, 4, 8, StandardCharsets.US_ASCII);
+        String maThe = new String(tt, 4, DAI_MA_THE, StandardCharsets.US_ASCII);
         byte[] r = new byte[16];
         ngauNhien.nextBytes(r);
         byte[] chuKy = gui(0x04, r, 0x80, "Thẻ chưa phát hành, không xác thực được");
@@ -227,22 +251,39 @@ final class DichVuThe {
             r = new byte[0];
         }
         if (r.length != 16) throw new LoiThe(400, "thachThuc phải là 16 byte dạng hex", null, null);
-        byte[] tt = gui(0x01, null, 0x19, "");
+        byte[] tt = gui(0x01, null, DAI_STATUS, "");
         if (tt[0] == 0) throw new LoiThe(409, "Thẻ chưa phát hành, không xác thực được", "6985", null);
         byte[] chuKy = gui(0x04, r, 0x80, "Thẻ chưa phát hành, không xác thực được");
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("maThe", new String(tt, 4, 8, StandardCharsets.US_ASCII));
+        m.put("maThe", new String(tt, 4, DAI_MA_THE, StandardCharsets.US_ASCII));
         m.put("chuKy", Hex.sang(chuKy));
         return m;
     }
 
-    /** Thong diep the ky khi xac thuc: "EVA1" | ma the 8 | R 16. */
+    /** Thong diep the ky khi xac thuc: "EVA1" | ma the 12 | R 16. */
     static byte[] thongDiepXacThuc(String maThe, byte[] r) {
-        byte[] m = new byte[28];
+        byte[] m = new byte[4 + DAI_MA_THE + 16];
         chep("EVA1", m, 0);
         chep(maThe, m, 4);
-        System.arraycopy(r, 0, m, 12, 16);
+        System.arraycopy(r, 0, m, 4 + DAI_MA_THE, 16);
         return m;
+    }
+
+    static final int DAI_MA_THE = 12;
+    static final int DAI_STATUS = 29;
+
+    /** Ma the: 12 chu so, chu so cuoi la so kiem tra Luhn (giong the kiem luc ISSUE). */
+    static boolean laMaThe(String s) {
+        if (s == null || s.length() != 12) return false;
+        int tong = 0;
+        for (int i = 0; i < 12; i++) {
+            char ch = s.charAt(11 - i);
+            if (ch < '0' || ch > '9') return false;
+            int c = ch - '0';
+            if (i % 2 == 1) { c *= 2; if (c > 9) c -= 9; }
+            tong += c;
+        }
+        return tong % 10 == 0;
     }
 
     /** Kiem chu ky SHA256withRSA (PKCS#1 v1.5), khoa cong khai = modulus 128 byte, so mu 65537. */
@@ -294,7 +335,7 @@ final class DichVuThe {
         BienNhan.ghi4(soTien, d, 0);
         BienNhan.ghi8(ma, d, 4);
         BienNhan.ghi4(bayGio(), d, 12);
-        byte[] r = guiVi(0x32, d, 0xAE, Map.of(
+        byte[] r = guiVi(0x32, d, BienNhan.DAI_TRA, Map.of(
             0x6A84, new LoiThe(400, "Số dư sau khi nạp vượt mức tối đa 50.000.000 đ", "6A84", null),
             0x6A80, new LoiThe(400, "Mã lệnh nạp cũ hoặc số tiền bằng 0", "6A80", null)));
         return Map.of("bienNhan", BienNhan.tach(r));
@@ -323,7 +364,7 @@ final class DichVuThe {
         BienNhan.ghi4(soTien, d, 8);
         BienNhan.ghi4(wh, d, 12);
         BienNhan.ghi4(bayGio(), d, 16);
-        byte[] r = guiVi(0x41, d, 0xAE, Map.of(
+        byte[] r = guiVi(0x41, d, BienNhan.DAI_TRA, Map.of(
             0x6A80, new LoiThe(400, "Mã phiên không khớp", "6A80", null)));
         return Map.of("bienNhan", BienNhan.tach(r));
     }
@@ -342,7 +383,7 @@ final class DichVuThe {
 
     /** GET_LAST_RECEIPT: khong can PIN. null neu the chua co bien nhan. */
     synchronized Map<String, Object> bienNhanCuoi() {
-        byte[] r = gui(0x43, null, 0xAE, "Thẻ chưa phát hành");
+        byte[] r = gui(0x43, null, BienNhan.DAI_TRA, "Thẻ chưa phát hành");
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("bienNhan", BienNhan.tach(r));
         return m;

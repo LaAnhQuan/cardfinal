@@ -8,8 +8,8 @@ Như mốc 1: thành công `{ "ok": true, ... }`; lỗi `{ "ok": false, "loi": "
 
 ```json
 {
-  "hex": "0101455630...",          // 174 byte (348 ký tự hex): 46 biên nhận + 128 chữ ký
-  "loai": 2, "maThe": "EV000001", "counter": 3,
+  "hex": "0202303031...",          // 178 byte (356 ký tự hex): 50 biên nhận + 128 chữ ký
+  "loai": 2, "maThe": "001260000011", "counter": 3,
   "maThamChieu": "8146...", "maTram": 1,
   "soTien": 12500, "wh": 3500, "soDuSau": 487500, "tongChiSau": 12500, "thoiDiem": 1765180800
 }
@@ -59,3 +59,15 @@ Câu báo lỗi mới trong `LoiThe`:
 | `POST /api/khoi-phuc/nap` | `{ "khoaMoi", "chuKy" }` (mỗi trường hex 128) | – | 400 sai định dạng; 409 chữ ký server sai (`6982`), hoặc thẻ chưa sẵn sàng (`6985`): lấy lại dữ liệu rồi làm lại |
 
 Thiếu `khoaServer` thì bridge dùng khóa tạm. Thẻ phát hành theo cách đó **không khôi phục được**. Web luôn gửi khóa server thật.
+
+## Mã thẻ 12 số, thu hồi thẻ (7b, 25/12/2026)
+
+- `POST /api/phat-hanh`: `maThe` là 12 chữ số, số cuối đúng Luhn (400 nếu sai). Mã do server cấp (`POST /api/the/cap-ma`
+  trên server), bridge chỉ kiểm định dạng.
+
+| API | Vào | Ra | Lỗi |
+|---|---|---|---|
+| `POST /api/thu-hoi/nonce` | – | `maThe`, `nonce` (hex 16) | 409 thẻ trắng |
+| `POST /api/thu-hoi` | `{ "chuKy": "hex 128" }` (server ký `"EVX1" \| mã thẻ \| nonce`) | – | 400 sai định dạng; 409 chữ ký sai (`6982`) hoặc chưa xin nonce (`6985`) |
+
+Thu hồi xong thẻ là thẻ trắng (`GET /trang-thai` → `trangThai = 0`).

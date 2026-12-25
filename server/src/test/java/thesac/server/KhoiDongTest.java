@@ -22,9 +22,9 @@ class KhoiDongTest {
     @Autowired BangGiaRepository bangGiaRepo;
 
     @Test
-    void flywayDaChayV1DenV8() { // V3: nguoi_dung; V4: tram 2; V5: tai khoan chu the; V6: challenge the; V7: khoi phuc; V8: nhat ky, danh sach den
+    void flywayDaChayV1DenV10() { // V3: nguoi_dung; V4: tram 2; V5: tai khoan chu the; V6: challenge the; V7: khoi phuc; V8: nhat ky, danh sach den; V9: ma the 12 so; V10: cap lai, thu hoi
         var daChay = flyway.info().applied();
-        assertEquals(8, daChay.length);
+        assertEquals(10, daChay.length);
         assertEquals("1", daChay[0].getVersion().getVersion());
         assertEquals("2", daChay[1].getVersion().getVersion());
         assertEquals("3", daChay[2].getVersion().getVersion());

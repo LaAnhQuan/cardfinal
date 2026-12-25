@@ -21,7 +21,7 @@ class HangTest {
         assertEquals(0, ViMau.vi(the)[2]);
         sac(the, 20_000);
         byte[] bn = the.duLieu();
-        assertEquals(2_010_000, docSo4(bn, 38));
+        assertEquals(2_010_000, docSo4(bn, 42));
         assertEquals(1, ViMau.vi(the)[2]);
         assertEquals(1, ViMau.trangThai(the)[3]);
     }

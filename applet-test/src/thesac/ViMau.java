@@ -8,7 +8,7 @@ final class ViMau {
 
     /** TOPUP: so tien 4 | ma lenh 8 | thoi diem 4. */
     static int nap(TheGia the, long soTien, long maLenh) {
-        return the.gui(0x32, noi(so4(soTien), so8(maLenh), so4(TG)), 0xAE);
+        return the.gui(0x32, noi(so4(soTien), so8(maLenh), so4(TG)), 0xB2);
     }
 
     /** BEGIN_SESSION: ma phien 8 | ma tram 4 | thoi diem 4. */
@@ -18,7 +18,7 @@ final class ViMau {
 
     /** END_SESSION: ma phien 8 | so tien 4 | Wh 4 | thoi diem 4. */
     static int ketThuc(TheGia the, long maPhien, long soTien, long wh) {
-        return the.gui(0x41, noi(so8(maPhien), so4(soTien), so4(wh), so4(TG + 600)), 0xAE);
+        return the.gui(0x41, noi(so8(maPhien), so4(soTien), so4(wh), so4(TG + 600)), 0xB2);
     }
 
     /** GET_BALANCE -> {soDu, tongChi, hang}. */
@@ -31,17 +31,17 @@ final class ViMau {
 
     static long soDu(TheGia the) { return vi(the)[0]; }
 
-    /** GET_STATUS -> 25 byte. */
+    /** GET_STATUS -> 29 byte. */
     static byte[] trangThai(TheGia the) {
-        the.gui(0x01, null, 25);
+        the.gui(0x01, null, 29);
         return the.duLieu();
     }
 
-    static long counter(TheGia the) { return docSo4(trangThai(the), 13); }
+    static long counter(TheGia the) { return docSo4(trangThai(the), 17); }
 
-    /** GET_LAST_RECEIPT -> 174 byte. */
+    /** GET_LAST_RECEIPT -> 178 byte. */
     static byte[] bienNhanCuoi(TheGia the) {
-        the.gui(0x43, null, 0xAE);
+        the.gui(0x43, null, 0xB2);
         return the.duLieu();
     }
 

@@ -6,7 +6,6 @@ import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import thesac.server.LoiNghiepVu;
@@ -24,7 +23,6 @@ import thesac.server.bao_mat.NguoiGoiHienTai;
 /** Dang ky the vua phat hanh va doc so du / hang / counter theo server. */
 @Service
 public class DichVuThe {
-    private static final Pattern MA_THE = Pattern.compile("EV\\d{6}");
     /** So du toi da tren the va tren server (dong). */
     public static final long SO_DU_TOI_DA = 50_000_000L;
     static final int DAI_KHOA = 128;
@@ -39,24 +37,26 @@ public class DichVuThe {
     private final ChuTheRepository chuTheRepo;
     private final PhienSacRepository phienRepo;
     private final DichVuNhatKy nhatKy;
+    private final DichVuMaThe dvMa;
 
     public DichVuThe(TheRepository theRepo, ChuTheRepository chuTheRepo, PhienSacRepository phienRepo,
-                     DichVuNhatKy nhatKy) {
+                     DichVuNhatKy nhatKy, DichVuMaThe dvMa) {
         this.nhatKy = nhatKy;
+        this.dvMa = dvMa;
         this.theRepo = theRepo;
         this.chuTheRepo = chuTheRepo;
         this.phienRepo = phienRepo;
     }
 
-    /** Kiem dinh dang ma the: EV + 6 so. */
+    /** Kiem dinh dang ma the: 12 chu so, so kiem tra Luhn dung (khong tra CSDL). */
     public static void kiemMaThe(String maThe) {
-        if (maThe == null || !MA_THE.matcher(maThe).matches())
-            throw LoiNghiepVu.saiDuLieu("Mã thẻ phải là EV + 6 chữ số");
+        if (!DichVuMaThe.hopLe(maThe))
+            throw LoiNghiepVu.saiDuLieu("Mã thẻ phải gồm 12 chữ số (tỉnh 3 | năm 2 | số thứ tự 6 | số kiểm tra)");
     }
 
     @Transactional
     public String dangKy(String maThe, String khoaCongKhai, Map<String, ?> hoSo) {
-        kiemMaThe(maThe);
+        dvMa.kiem(maThe);
         byte[] khoa = docKhoa(khoaCongKhai);
         if (hoSo == null) throw LoiNghiepVu.saiDuLieu("Thiếu hồ sơ chủ thẻ");
         ChuThe c = new ChuThe();
@@ -112,6 +112,10 @@ public class DichVuThe {
             throw LoiNghiepVu.xungDot("Thẻ " + t.getMaThe() + " đã bị chủ thẻ báo mất, mời ra quầy để mở lại");
         if (t.getTrangThai() == TrangThaiThe.KHOA)
             throw LoiNghiepVu.xungDot("Thẻ " + t.getMaThe() + " nằm trong danh sách đen: " + t.getLyDoKhoa());
+        if (t.getTrangThai() == TrangThaiThe.DA_CAP_LAI)
+            throw LoiNghiepVu.xungDot("Thẻ " + t.getMaThe() + " đã được cấp lại sang thẻ " + t.getCapLaiSang());
+        if (t.getTrangThai() == TrangThaiThe.THU_HOI)
+            throw LoiNghiepVu.xungDot("Thẻ " + t.getMaThe() + " đã bị thu hồi");
     }
 
     /** Chu the bao mat the (the phai cua chinh ho, khong thi 404 nhu khong co). */
@@ -131,6 +135,8 @@ public class DichVuThe {
     public void moKhoa(String maThe) {
         The t = layTheDeSua(maThe);
         if (t.getTrangThai() == TrangThaiThe.HOAT_DONG) throw LoiNghiepVu.xungDot("Thẻ " + maThe + " đang hoạt động");
+        if (t.getTrangThai() == TrangThaiThe.DA_CAP_LAI || t.getTrangThai() == TrangThaiThe.THU_HOI)
+            throw LoiNghiepVu.xungDot("Thẻ " + maThe + " đã cấp lại / thu hồi, không mở lại được");
         if (t.getTrangThai() == TrangThaiThe.KHOA && NguoiGoiHienTai.vaiTro() != VaiTro.ADMIN)
             throw new LoiNghiepVu(403, "Thẻ nằm trong danh sách đen: chỉ admin mở được");
         String truoc = t.getTrangThai() == TrangThaiThe.KHOA ? "danh sách đen (" + t.getLyDoKhoa() + ")" : "báo mất";
@@ -145,7 +151,8 @@ public class DichVuThe {
         String ld = lyDo == null ? "" : lyDo.trim();
         if (ld.isEmpty() || ld.length() > 200) throw LoiNghiepVu.saiDuLieu("Lý do khóa phải có, tối đa 200 ký tự");
         The t = layTheDeSua(maThe);
-        if (t.getTrangThai() == TrangThaiThe.KHOA) throw LoiNghiepVu.xungDot("Thẻ " + maThe + " đã trong danh sách đen");
+        if (t.getTrangThai() != TrangThaiThe.HOAT_DONG && t.getTrangThai() != TrangThaiThe.BAO_MAT)
+            throw LoiNghiepVu.xungDot("Thẻ " + maThe + " đang ở trạng thái " + t.getTrangThai() + ", không khóa được");
         t.setTrangThai(TrangThaiThe.KHOA);
         t.setLyDoKhoa(ld);
         nhatKy.ghi(DichVuNhatKy.KHOA_THE, maThe, "Đưa vào danh sách đen: " + ld);
@@ -154,7 +161,8 @@ public class DichVuThe {
     /** Danh sach den: the KHOA va the BAO_MAT. */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> danhSachDen() {
-        return theRepo.findAll().stream().filter(t -> t.getTrangThai() != TrangThaiThe.HOAT_DONG).map(t -> {
+        return theRepo.findAll().stream()
+            .filter(t -> t.getTrangThai() == TrangThaiThe.KHOA || t.getTrangThai() == TrangThaiThe.BAO_MAT).map(t -> {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("maThe", t.getMaThe());
             m.put("hoTen", t.getChuThe().getHoTen());

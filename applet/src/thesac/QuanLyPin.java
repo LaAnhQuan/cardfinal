@@ -19,6 +19,8 @@ public class QuanLyPin
 	private byte[] khoiPhuc;
 	private static final short VT_KP_NONCE = 1;
 	private static final short VT_KP_KHOA = 17;
+	// REVOKE, RAM: [0] 1 = da cap nonce | nonce 16. Moi nonce thu mot lan.
+	private byte[] thuHoi;
 
 	QuanLyPin(MatMa matMa)
 	{
@@ -28,6 +30,39 @@ public class QuanLyPin
 		hopPin = new byte[16];
 		duPhong = new byte[Ma.DAI_KHOA_RSA];
 		khoiPhuc = JCSystem.makeTransientByteArray((short) 145, JCSystem.CLEAR_ON_DESELECT);
+		thuHoi = JCSystem.makeTransientByteArray((short) 17, JCSystem.CLEAR_ON_DESELECT);
+	}
+
+	// ===== Thu hoi the de tai su dung (REVOKE) =====
+
+	// GET_REVOKE_NONCE: nonce moi vao buf[0..16).
+	short layNonceThuHoi(byte[] buf)
+	{
+		matMa.ngauNhien(thuHoi, (short) 1, Ma.DAI_NONCE);
+		thuHoi[0] = 1;
+		Util.arrayCopyNonAtomic(thuHoi, (short) 1, buf, (short) 0, Ma.DAI_NONCE);
+		return Ma.DAI_NONCE;
+	}
+
+	// REVOKE: kiem chu ky server tren "EVX1" | ma the | nonce. Chua cap nonce -> 6985; sai -> 6982.
+	// Nonce bi xoa du dung hay sai: thu lai phai xin nonce moi.
+	void kiemThuHoi(byte[] maThe, byte[] buf, short vtChuKy)
+	{
+		if (thuHoi[0] != 1) ISOException.throwIt(Ma.SW_SAI_TRANG_THAI);
+		thuHoi[0] = 0;
+		boolean dung = matMa.kiemChuKyServer(MatMa.NHAN_THU_HOI, maThe, thuHoi, (short) 1, Ma.DAI_NONCE, buf, vtChuKy);
+		Util.arrayFillNonAtomic(thuHoi, (short) 0, (short) 17, (byte) 0);
+		if (!dung) ISOException.throwIt(ISO7816.SW_SECURITY_STATUS_NOT_SATISFIED);
+	}
+
+	// Xoa hop K va ban du phong: K mat vinh vien, ho so va anh da ma khong con mo duoc ("xoa bang mat ma").
+	// Goi SAU khi trang thai da ve CHUA_PHAT_HANH.
+	void xoaKhoa()
+	{
+		Util.arrayFillNonAtomic(hopPin, (short) 0, (short) 16, (byte) 0);
+		Util.arrayFillNonAtomic(saltPin, (short) 0, (short) 16, (byte) 0);
+		Util.arrayFillNonAtomic(duPhong, (short) 0, Ma.DAI_KHOA_RSA, (byte) 0);
+		pin.reset();
 	}
 
 	// Dat PIN mac dinh 111111; sinh salt va K moi; boc K bang khoa tu PIN. Dung luc ISSUE.
@@ -67,7 +102,8 @@ public class QuanLyPin
 	{
 		if (khoiPhuc[0] != 2) ISOException.throwIt(Ma.SW_SAI_TRANG_THAI);
 		khoiPhuc[0] = 0;
-		if (!matMa.kiemChuKyServer(maThe, khoiPhuc, VT_KP_NONCE, VT_KP_KHOA, buf, vtChuKy)
+		if (!matMa.kiemChuKyServer(MatMa.NHAN_KHOI_PHUC, maThe, khoiPhuc, VT_KP_NONCE,
+				(short) (Ma.DAI_NONCE + Ma.DAI_KHOA_RSA), buf, vtChuKy)
 			|| !matMa.giaiKhoaMoi(khoiPhuc, VT_KP_KHOA)) {
 			Util.arrayFillNonAtomic(khoiPhuc, (short) 0, (short) 145, (byte) 0);
 			ISOException.throwIt(ISO7816.SW_SECURITY_STATUS_NOT_SATISFIED);
@@ -127,6 +163,22 @@ public class QuanLyPin
 	byte soLanPin() { return pin.getTriesRemaining(); }
 
 	// Chi gom chu so '0'..'9'
+	// Ma the: 12 chu so va chu so cuoi la so kiem tra Luhn (tu phai sang, nhan doi cac chu so o vi tri chan).
+	static boolean laMaThe(byte[] buf, short vt)
+	{
+		if (!laChuSo(buf, vt, Ma.DAI_MA_THE)) return false;
+		short tong = 0;
+		for (short i = 0; i < Ma.DAI_MA_THE; i++) {
+			short c = (short) (buf[(short) (vt + Ma.DAI_MA_THE - 1 - i)] - (byte) '0');
+			if ((short) (i & 1) == 1) {
+				c = (short) (c * 2);
+				if (c > 9) c = (short) (c - 9);
+			}
+			tong = (short) (tong + c);
+		}
+		return (short) (tong % 10) == 0;
+	}
+
 	static boolean laChuSo(byte[] buf, short vt, short dai)
 	{
 		for (short i = 0; i < dai; i++) {

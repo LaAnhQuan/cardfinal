@@ -101,6 +101,10 @@ export class TheService {
   layDuLieuKhoiPhuc() { return this.goi<{ maThe: string; duLieuThe: string }>('POST', '/khoi-phuc/du-lieu'); }
   /** Quen PIN: nap K do server ma lai + chu ky server. The dat PIN 111111, bat doi PIN. */
   napKhoaKhoiPhuc(khoaMoi: string, chuKy: string) { return this.goi<void>('POST', '/khoi-phuc/nap', { khoaMoi, chuKy }); }
+  /** 7b thu hoi: the cap nonce dung mot lan. */
+  layNonceThuHoi() { return this.goi<{ maThe: string; nonce: string }>('POST', '/thu-hoi/nonce'); }
+  /** 7b thu hoi: gui chu ky server, the tu xoa sach ve the trang. */
+  thuHoi(chuKy: string) { return this.goi<void>('POST', '/thu-hoi', { chuKy }); }
   xacThucPin(pin: string) { return this.goi<void>('POST', '/pin/xac-thuc', { pin }); }
   doiPin(pinCu: string, pinMoi: string) { return this.goi<void>('POST', '/pin/doi', { pinCu, pinMoi }); }
   async docHoSo(): Promise<HoSoThe> { return (await this.goi<{ hoSo: HoSoThe }>('GET', '/ho-so')).hoSo; }

@@ -31,7 +31,7 @@ class PhanQuyenTest extends HoTroTest {
     void khongTokenThi401() throws Exception {
         token = "";
         assertEquals("Chưa đăng nhập hoặc phiên đăng nhập đã hết hạn", goiGet("/api/tram/1", 401).get("loi").asText());
-        goiPost("/api/lenh-nap", Map.of("maThe", "EV000001", "soTien", 1000, "hinhThuc", "TIEN_MAT"), 401);
+        goiPost("/api/lenh-nap", Map.of("maThe", "096990000018", "soTien", 1000, "hinhThuc", "TIEN_MAT"), 401);
     }
 
     @Test

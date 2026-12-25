@@ -2,13 +2,13 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   BienNhanServer, DongNhatKy, KetQuaKiemNhatKy, MucGia, NguoiDung, ServerService, TEN_HANG, TEN_TRANG_THAI_KHOI_PHUC,
-  TheDen, TheTomTat, ThongKe, TramQuanTri, YeuCauKhoiPhuc, dinhDangTien,
+  TheDen, TheTomTat, ThongKe, TramQuanTri, YeuCauKhoiPhuc, dinhDangTien, YeuCauCapLai, TEN_TRANG_THAI_CAP_LAI,
 } from '../server.service';
 
-type Tab = 'nguoi-dung' | 'the' | 'bien-nhan' | 'khoi-phuc' | 'tram' | 'danh-sach-den' | 'thong-ke' | 'nhat-ky';
+type Tab = 'nguoi-dung' | 'the' | 'bien-nhan' | 'khoi-phuc' | 'cap-lai' | 'tram' | 'danh-sach-den' | 'thong-ke' | 'nhat-ky';
 
 export const LOAI_NHAT_KY = ['PHAT_HANH', 'TAO_LENH_NAP', 'HUY_LENH_NAP', 'NAP', 'SAC', 'NANG_HANG', 'KHOA_THE', 'MO_THE',
-  'KHOI_PHUC', 'TAI_KHOAN', 'TRAM', 'BANG_GIA', 'CANH_BAO'];
+  'KHOI_PHUC', 'CAP_LAI', 'THU_HOI', 'HOAN_TIEN', 'TAI_KHOAN', 'TRAM', 'BANG_GIA', 'CANH_BAO'];
 
 /** Trang admin (chi vai tro ADMIN): nguoi dung, the, bien nhan, tram + gia, danh sach den, thong ke, nhat ky. */
 @Component({
@@ -36,6 +36,10 @@ export class AdminComponent implements OnInit {
 
   moi = { tenDangNhap: '', hoTen: '', matKhau: '', vaiTro: 'NHAN_VIEN', maThe: '' };
 
+  // 7b cap lai
+  dsCapLai = signal<YeuCauCapLai[]>([]);
+  chiCapLaiChoDuyet = true;
+  readonly tenCapLai = TEN_TRANG_THAI_CAP_LAI;
   // 8b tram + bang gia
   dsTram = signal<TramQuanTri[]>([]);
   dsGia = signal<MucGia[]>([]);
@@ -70,6 +74,8 @@ export class AdminComponent implements OnInit {
         this.dsBienNhan.set(await this.server.danhSachBienNhan(this.chiCanXem ? 'CAN_XEM' : undefined));
       if (this.tab() === 'khoi-phuc')
         this.dsKhoiPhuc.set(await this.server.dsKhoiPhuc(this.chiChoDuyet ? 'CHO_DUYET' : undefined));
+      if (this.tab() === 'cap-lai')
+        this.dsCapLai.set(await this.server.dsCapLai(this.chiCapLaiChoDuyet ? 'CHO_DUYET' : undefined));
       if (this.tab() === 'tram') {
         this.dsTram.set(await this.server.dsTram());
         this.dsGia.set(await this.server.dsGia());
@@ -128,6 +134,19 @@ export class AdminComponent implements OnInit {
       if (dongY) await this.server.duyetKhoiPhuc(y.id, this.ghiChuDuyet.trim());
       else await this.server.tuChoiKhoiPhuc(y.id, this.ghiChuDuyet.trim());
       this.thongBao.set({ loai: 'ok', noiDung: `${dongY ? 'Đã duyệt' : 'Đã từ chối'} yêu cầu khôi phục thẻ ${y.maThe}.` });
+      this.ghiChuDuyet = '';
+      await this.taiLai();
+    } catch (e) {
+      this.baoLoi(e);
+    }
+  }
+
+  /** Duyet / tu choi cap lai: dong y thi the cu ngung dung va chot so du chuyen. */
+  async duyetCapLai(y: YeuCauCapLai, dongY: boolean) {
+    try {
+      if (dongY) await this.server.duyetCapLai(y.id, this.ghiChuDuyet.trim());
+      else await this.server.tuChoiCapLai(y.id, this.ghiChuDuyet.trim());
+      this.thongBao.set({ loai: 'ok', noiDung: `${dongY ? 'Đã duyệt' : 'Đã từ chối'} cấp lại thẻ ${y.maTheCu}.` });
       this.ghiChuDuyet = '';
       await this.taiLai();
     } catch (e) {

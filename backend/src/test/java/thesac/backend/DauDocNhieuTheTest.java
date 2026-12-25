@@ -11,24 +11,24 @@ class DauDocNhieuTheTest {
 
     @Test
     void haiTheRiengBietGiuDuLieuKhiRutRa() {
-        DichVuThe dv = ViBridgeTest.sanSang(); // the so 1: EV000001, PIN 654321
+        DichVuThe dv = ViBridgeTest.sanSang(); // the so 1: 001260000011, PIN 654321
         dv.nap(300_000, "1");
 
         dv.theMoi(); // the so 2 trang, the 1 rut ra
         assertEquals(0, dv.trangThai().get("trangThai"));
-        String pin = (String) dv.phatHanh("EV000002").get("pinMacDinh");
+        String pin = (String) dv.phatHanh("001260000029").get("pinMacDinh");
         dv.xacThucPin(pin);
         dv.doiPin(pin, "222333");
 
         List<Map<String, Object>> ds = dv.danhSachTheGia();
         assertEquals(2, ds.size());
-        assertEquals("EV000001", ds.get(0).get("maThe"));
+        assertEquals("001260000011", ds.get(0).get("maThe"));
         assertEquals(false, ds.get(0).get("dangCam"));
-        assertEquals("EV000002", ds.get(1).get("maThe"));
+        assertEquals("001260000029", ds.get(1).get("maThe"));
         assertEquals(true, ds.get(1).get("dangCam"));
 
         dv.camTheGia(1);
-        assertEquals("EV000001", dv.trangThai().get("maThe"));
+        assertEquals("001260000011", dv.trangThai().get("maThe"));
         assertEquals("6982", loi(dv::vi).sw); // cam lai = phai nhap lai PIN
         dv.xacThucPin("654321");
         assertEquals(300_000L, dv.vi().get("soDu"));
@@ -73,7 +73,7 @@ class DauDocNhieuTheTest {
         DichVuThe tram = new DichVuThe(dauTram, mod, soKhoa);
 
         quay.theMoi();
-        String pin = (String) quay.phatHanh("EV000005").get("pinMacDinh");
+        String pin = (String) quay.phatHanh("001260000052").get("pinMacDinh");
         quay.xacThucPin(pin);
         quay.doiPin(pin, "654321");
         quay.nap(200_000, "1");
@@ -84,7 +84,7 @@ class DauDocNhieuTheTest {
         tram.camTheGia(so);
 
         assertEquals(409, loi(quay::trangThai).http); // the da roi quay
-        assertEquals("EV000005", tram.trangThai().get("maThe"));
+        assertEquals("001260000052", tram.trangThai().get("maThe"));
         tram.xacThucPin("654321");
         assertEquals(200_000L, tram.vi().get("soDu"));
         assertEquals(true, tram.xacThucThe().get("thatThe")); // so khoa dung chung

@@ -39,7 +39,7 @@ class LenhNapApiTest extends HoTroTest {
 
     @Test
     void theLa404() throws Exception {
-        JsonNode kq = goiPost("/api/lenh-nap", Map.of("maThe", "EV999998", "soTien", 100_000, "hinhThuc", "QR"), 404);
+        JsonNode kq = goiPost("/api/lenh-nap", Map.of("maThe", "096999999988", "soTien", 100_000, "hinhThuc", "QR"), 404);
         assertFalse(kq.get("ok").asBoolean());
     }
 

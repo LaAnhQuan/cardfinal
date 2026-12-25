@@ -38,7 +38,7 @@ class TheControllerTest {
 
     /** Phat hanh, xac thuc, doi PIN tam sang 654321. */
     void theSanSang() throws Exception {
-        String pin = doc(goi("POST", "/api/phat-hanh", "{\"maThe\":\"EV000001\"}")).get("pinMacDinh").asText();
+        String pin = doc(goi("POST", "/api/phat-hanh", "{\"maThe\":\"001260000011\"}")).get("pinMacDinh").asText();
         assertEquals(200, goi("POST", "/api/pin/xac-thuc", "{\"pin\":\"" + pin + "\"}").statusCode());
         assertEquals(200, goi("POST", "/api/pin/doi", "{\"pinCu\":\"" + pin + "\",\"pinMoi\":\"654321\"}").statusCode());
     }
@@ -62,14 +62,14 @@ class TheControllerTest {
 
     @Test
     void phatHanhTraPinMacDinh() throws Exception {
-        JsonNode j = doc(goi("POST", "/api/phat-hanh", "{\"maThe\":\"EV000001\"}"));
+        JsonNode j = doc(goi("POST", "/api/phat-hanh", "{\"maThe\":\"001260000011\"}"));
         assertEquals("111111", j.get("pinMacDinh").asText());
         assertNull(j.get("puk"));
     }
 
     @Test
     void saiPinTra401() throws Exception {
-        goi("POST", "/api/phat-hanh", "{\"maThe\":\"EV000001\"}");
+        goi("POST", "/api/phat-hanh", "{\"maThe\":\"001260000011\"}");
         HttpResponse<String> r = goi("POST", "/api/pin/xac-thuc", "{\"pin\":\"000000\"}");
         assertEquals(401, r.statusCode());
         JsonNode j = doc(r);
@@ -101,7 +101,7 @@ class TheControllerTest {
 
     @Test
     void khoaCongKhai() throws Exception {
-        goi("POST", "/api/phat-hanh", "{\"maThe\":\"EV000001\"}");
+        goi("POST", "/api/phat-hanh", "{\"maThe\":\"001260000011\"}");
         JsonNode j = doc(goi("GET", "/api/khoa-cong-khai", null));
         assertEquals(256, j.get("modulus").asText().length());
         assertEquals("010001", j.get("soMu").asText());
@@ -110,11 +110,11 @@ class TheControllerTest {
     @Test
     void xacThucTheQuaHttp() throws Exception {
         assertEquals(409, goi("POST", "/api/xac-thuc-the", null).statusCode()); // the trang
-        goi("POST", "/api/phat-hanh", "{\"maThe\":\"EV000001\"}");
+        goi("POST", "/api/phat-hanh", "{\"maThe\":\"001260000011\"}");
         JsonNode j = doc(goi("POST", "/api/xac-thuc-the", null));
         assertTrue(j.get("ok").asBoolean());
         assertTrue(j.get("thatThe").asBoolean());
-        assertEquals("EV000001", j.get("maThe").asText());
+        assertEquals("001260000011", j.get("maThe").asText());
     }
 
     @Test

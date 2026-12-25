@@ -4,7 +4,7 @@ import { LoiBridge, TheService } from '../the.service';
 
 function theGia() {
   return jasmine.createSpyObj<TheService>('TheService', {
-    theGia: Promise.resolve({ the: [{ so: 1, maThe: 'EV000001', dangCam: false }, { so: 2, maThe: null, dangCam: true }],
+    theGia: Promise.resolve({ the: [{ so: 1, maThe: '001260000011', dangCam: false }, { so: 2, maThe: null, dangCam: true }],
       cheDo: 'jCardSim' }),
     camTheGia: Promise.resolve(),
     rutTheRa: Promise.resolve(),
@@ -27,7 +27,7 @@ describe('DauDocComponent', () => {
   it('liet ke the gia lap, cam the khac thi bao trang cha', async () => {
     const the = theGia();
     const f = await tao(the);
-    expect(f.nativeElement.textContent).toContain('Thẻ 1: EV000001');
+    expect(f.nativeElement.textContent).toContain('Thẻ 1: 001260000011');
     expect(f.nativeElement.textContent).toContain('Thẻ 2: trắng');
     let daBao = false;
     f.componentInstance.doiThe.subscribe(() => (daBao = true));

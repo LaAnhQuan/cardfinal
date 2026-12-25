@@ -9,8 +9,8 @@ class PinTest {
 
     static byte[] b(String s) { return s.getBytes(); }
 
-    static int trangThai(TheGia the) { the.gui(STATUS, null, 25); return the.duLieu()[0]; }
-    static int lanPin(TheGia the) { the.gui(STATUS, null, 25); return the.duLieu()[1]; }
+    static int trangThai(TheGia the) { the.gui(STATUS, null, 29); return the.duLieu()[0]; }
+    static int lanPin(TheGia the) { the.gui(STATUS, null, 29); return the.duLieu()[1]; }
 
     // ---------- VERIFY_PIN ----------
 

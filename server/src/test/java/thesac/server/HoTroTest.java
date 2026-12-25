@@ -54,9 +54,10 @@ abstract class HoTroTest {
         return t.isEmpty() ? b : b.header("Authorization", "Bearer " + t);
     }
 
-    /** Ma the moi chua co tren server: EV + 6 so. */
+    /** Ma the moi chua co tren server: tinh 001, "nam" 99 (khong dung voi ma server cap that), so tang dan, Luhn. */
     protected static String maTheMoi() {
-        return "EV" + SO_THE.incrementAndGet();
+        String dau = "00199" + String.format("%06d", SO_THE.incrementAndGet());
+        return dau + thesac.server.dich_vu.DichVuMaThe.soKiemTra(dau);
     }
 
     /** Khoa cong khai mau (modulus RSA-1024 that, 128 byte, base64): BienNhanMau ky bang khoa rieng tuong ung. */

@@ -1,5 +1,9 @@
 # Hợp đồng APDU: mốc 3 – bước 1
 
+> **Cập nhật 25/12/2026:** mã thẻ 12 chữ số → biên nhận **50 byte, phiên bản `02`**: `phiên bản 1 | loại 1 |
+> mã thẻ 12 | counter 4 | mã tham chiếu 8 | mã trạm 4 | số tiền 4 | Wh 4 | số dư sau 4 | tổng chi sau 4 |
+> thời điểm 4`; kèm chữ ký 128 = 178 byte (Le `B2`). Server từ chối biên nhận phiên bản 1 (400).
+
 CLA `80`, P1 P2 = `00 00`. "PIN" = đã `VERIFY_PIN` đúng từ lần chọn applet gần nhất. Kiểm tra theo **đúng thứ
 tự** trong mỗi bảng; lỗi ở dòng trên được báo trước. Chưa qua hết kiểm tra thì không ghi gì.
 
@@ -8,7 +12,7 @@ Lệnh 30–43 ở thẻ trắng (`CHUA_PHAT_HANH`): `6985`.
 
 ## GET_STATUS (`01`) — điền đủ
 
-Bố cục 25 byte như 001. Bước này điền thêm: byte 3 hạng, byte 12 cờ phiên, byte 13–16 counter, byte 17–24 mã
+Bố cục 29 byte như 001. Bước này điền thêm: byte 3 hạng, byte 16 cờ phiên, byte 17–20 counter, byte 21–28 mã
 lệnh nạp gần nhất.
 
 ## GET_BALANCE (`30`)
@@ -22,7 +26,7 @@ Lệnh: `80 30 00 00 09`. Trả 9 byte: `số dư 4 | tổng chi 4 | hạng 1`.
 
 ## TOPUP (`32`) — bước 1, chưa chữ ký
 
-Lệnh: `80 32 00 00 10` + `số tiền 4 | mã lệnh 8 | thời điểm 4` + `AE`. Trả 174 byte.
+Lệnh: `80 32 00 00 10` + `số tiền 4 | mã lệnh 8 | thời điểm 4` + `B2`. Trả 178 byte.
 
 | Thứ tự | Kiểm tra | Lỗi |
 |---|---|---|
@@ -37,8 +41,8 @@ Lệnh: `80 32 00 00 10` + `số tiền 4 | mã lệnh 8 | thời điểm 4` + `
 Ghi (một transaction): số dư, counter + 1, mã lệnh gần nhất, biên nhận (loại `01`, mã trạm 0, Wh 0) **và chữ ký
 của thẻ** trên biên nhận đó.
 
-**Ký biên nhận (sau họp 16/12, cả TOPUP và END_SESSION):** thẻ ký 46 byte biên nhận bằng khóa riêng RSA-1024 sinh trên
-thẻ, SHA256withRSA (PKCS#1 v1.5), chữ ký 128 byte ở byte 46..173 của dữ liệu trả về. Thẻ ký trước khi mở transaction
+**Ký biên nhận (sau họp 16/12, cả TOPUP và END_SESSION):** thẻ ký 50 byte biên nhận bằng khóa riêng RSA-1024 sinh trên
+thẻ, SHA256withRSA (PKCS#1 v1.5), chữ ký 128 byte ở byte 50..177 của dữ liệu trả về. Thẻ ký trước khi mở transaction
 (vùng tạm `[128..256)` của bộ đệm APDU), rồi chép biên nhận và chữ ký trong cùng transaction, nên biên nhận và chữ ký
 lưu trên thẻ luôn khớp nhau. Server kiểm bằng khóa công khai (GET_PUBKEY) đã đăng ký lúc phát hành.
 
@@ -59,7 +63,7 @@ Ghi (một transaction): cờ phiên = 1, mã phiên, mã trạm, thời điểm
 
 ## END_SESSION (`41`)
 
-Lệnh: `80 41 00 00 14` + `mã phiên 8 | số tiền 4 | Wh 4 | thời điểm 4` + `AE`. Trả 174 byte.
+Lệnh: `80 41 00 00 14` + `mã phiên 8 | số tiền 4 | Wh 4 | thời điểm 4` + `B2`. Trả 178 byte.
 
 | Thứ tự | Kiểm tra | Lỗi |
 |---|---|---|
@@ -81,7 +85,7 @@ Lệnh: `80 42 00 00 11`. Không cần PIN. Trả 17 byte: `cờ 1 | mã phiên 
 
 ## GET_LAST_RECEIPT (`43`)
 
-Lệnh: `80 43 00 00 AE`. Không cần PIN. Trả 174 byte: biên nhận 46 + chữ ký 128 của thẻ. Chưa có biên
+Lệnh: `80 43 00 00 B2`. Không cần PIN. Trả 178 byte: biên nhận 50 + chữ ký 128 của thẻ. Chưa có biên
 nhận: toàn 0. Thẻ trắng: `6985`.
 
 ## Bảng trạng thái cho lệnh mới
@@ -92,3 +96,25 @@ nhận: toàn 0. Thẻ trắng: `6985`.
 | TOPUP, BEGIN_SESSION | | x | | |
 | END_SESSION | | x | x | |
 | GET_SESSION, GET_LAST_RECEIPT | x | x | x | x |
+
+## Thu hồi thẻ (7b, 25/12/2026)
+
+### GET_REVOKE_NONCE (`52`)
+
+Lệnh: `80 52 00 00 10`. Không cần PIN. Trả 16 byte nonce ngẫu nhiên (RAM, dùng một lần). Thẻ trắng: `6985`.
+
+### REVOKE (`53`)
+
+Lệnh: `80 53 00 00 80` + chữ ký server 128 byte, SHA256withRSA trên `"EVX1" | mã thẻ 12 | nonce 16`, kiểm bằng
+khóa công khai server nạp lúc ISSUE. Không cần PIN (chủ thẻ có thể vắng mặt hoặc đã khóa PIN).
+
+| Thứ tự | Kiểm tra | Lỗi |
+|---|---|---|
+| 1 | Trạng thái khác `CHUA_PHAT_HANH` | `6985` |
+| 2 | Lc = 128 | `6700` |
+| 3 | Đã xin nonce (nonce bị xóa ngay, đúng hay sai đều phải xin lại) | `6985` |
+| 4 | Chữ ký server đúng | `6982` |
+
+Ghi: trạng thái → `CHUA_PHAT_HANH` trước (một byte, nguyên tử), rồi xóa hộp K + bản dự phòng (hồ sơ, ảnh đã mã
+không còn mở được), PIN, khóa riêng RSA, ví, biên nhận, hồ sơ, mã thẻ. Thẻ thành thẻ trắng, ISSUE lại được với mã
+mới. Server chỉ ký khi admin thu hồi và số dư trên server bằng 0 (đã cấp lại, hoặc hoàn tiền mặt).

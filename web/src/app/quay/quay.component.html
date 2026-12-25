@@ -4,7 +4,7 @@
   <div class="the-dong">
     <div>
       <div class="nhan">Thẻ trên đầu đọc</div>
-      <div class="ma-the">{{ trangThai()?.maThe ?? '—' }}</div>
+      <div class="ma-the">{{ maTheDep(trangThai()?.maThe) || '—' }}</div>
     </div>
     <span class="nhan-trang-thai tt-{{ tt() }}">{{ tenTrangThai() }}</span>
   </div>
@@ -57,12 +57,16 @@
   <section>
     <h2>1. Phát hành thẻ</h2>
     <form (ngSubmit)="phatHanh()" class="hang">
-      <label>Mã thẻ
-        <input name="maThe" [(ngModel)]="maThe" maxlength="8" placeholder="EV000001" autocomplete="off">
+      <label>Tỉnh/thành phát hành
+        <select name="maTinh" [(ngModel)]="maTinh" data-test="chon-tinh">
+          @for (t of dsTinh(); track t.maTinh) { <option [value]="t.maTinh">{{ t.maTinh }} · {{ t.ten }}</option> }
+          @empty { <option value="001">001 · Hà Nội</option> }
+        </select>
       </label>
       <button type="submit" data-test="phat-hanh" [disabled]="dangChay()">Phát hành</button>
     </form>
-    <p class="goi-y">Thẻ tự đặt PIN mặc định 111111 (không có PUK). Khách phải đổi PIN trước khi dùng.</p>
+    <p class="goi-y">Server cấp mã thẻ 12 số: tỉnh (3) · năm (2) · số thứ tự (6) · số kiểm tra (1). Thẻ tự kiểm số kiểm tra.
+      Thẻ tự đặt PIN mặc định 111111 (không có PUK). Khách phải đổi PIN trước khi dùng.</p>
   </section>
 }
 
@@ -186,6 +190,48 @@
       </div>
     }
     <p class="goi-y">Khách sạc xe tại <a routerLink="/tram">trang Trạm sạc</a>.</p>
+  </section>
+}
+
+<section data-test="cap-lai">
+  <h2>Cấp lại thẻ (mất / hỏng) và chuyển số dư</h2>
+  <p class="goi-y">1) Nhân viên kiểm giấy tờ, tạo yêu cầu với mã thẻ cũ. 2) Một <b>admin khác</b> duyệt: thẻ cũ ngừng dùng,
+    số dư được chốt. 3) Cắm <b>thẻ trắng</b>, bấm "Cấp thẻ thay thế": server cấp mã mới cùng tỉnh, hồ sơ lấy từ server
+    (chụp ảnh mới). 4) Khách đổi PIN, bấm "Ghi hồ sơ": số dư cũ được nạp sang thẻ mới bằng biên nhận ký số.</p>
+  <form (ngSubmit)="taoCapLai()" class="hang">
+    <label>Mã thẻ cũ <input name="capLaiMaCu" [(ngModel)]="capLaiMaCu" maxlength="12"
+      [placeholder]="trangThai()?.maThe ?? '001260000011'" autocomplete="off"></label>
+    <label>Lý do <input name="capLaiLyDo" [(ngModel)]="capLaiLyDo" maxlength="200" placeholder="Mất thẻ, đã kiểm CCCD"></label>
+    <button type="submit" data-test="tao-cap-lai" [disabled]="dangChay()">Tạo yêu cầu</button>
+    <button type="button" class="phu" data-test="tai-cap-lai" (click)="taiCapLai()" [disabled]="dangChay()">Xem yêu cầu</button>
+  </form>
+  @if (capLai(); as y) {
+    <p class="canh-bao-chu">Đang cấp thẻ thay thế cho {{ y.maTheCu }}: đổi PIN rồi bấm "Ghi hồ sơ" để chuyển số dư.</p>
+  }
+  @if (dsCapLai(); as ds) {
+    <table>
+      <thead><tr><th>#</th><th>Thẻ cũ</th><th>Lý do</th><th>Trạng thái</th><th>Số dư chuyển</th><th>Thẻ mới</th><th></th></tr></thead>
+      <tbody>
+        @for (y of ds; track y.id) {
+          <tr><td>{{ y.id }}</td><td>{{ y.maTheCu }}</td><td>{{ y.lyDo }}</td>
+            <td>{{ tenCapLai[y.trangThai] }}@if (y.nguoiDuyet) { ({{ y.nguoiDuyet }}) }</td>
+            <td>{{ y.soDuChuyen === null ? '—' : tien(y.soDuChuyen) }}</td><td>{{ y.maTheMoi ?? '—' }}</td>
+            <td>@if (y.trangThai === 'DA_DUYET' && !y.maTheMoi && tt() === 0) {
+              <button type="button" data-test="phat-hanh-thay-the" (click)="phatHanhThayThe(y)" [disabled]="dangChay()">Cấp thẻ thay thế</button>
+            }</td></tr>
+        } @empty { <tr><td colspan="7">Chưa có yêu cầu.</td></tr> }
+      </tbody>
+    </table>
+  }
+</section>
+
+@if (tt() >= 1 && trangThai()?.maThe) {
+  <section data-test="thu-hoi">
+    <h2>Thu hồi thẻ để tái sử dụng (chỉ admin)</h2>
+    <p class="goi-y">Server chỉ ký lệnh xóa khi số dư trên server bằng 0 (đã cấp lại) hoặc hoàn tiền mặt cho khách.
+      Thẻ kiểm chữ ký server rồi tự xóa khóa, hồ sơ, ảnh, ví; mã thẻ cũ không bao giờ dùng lại.</p>
+    <label class="chon"><input type="checkbox" name="hoanTien" [(ngModel)]="hoanTienKhiThuHoi"> Hoàn số dư còn lại bằng tiền mặt</label>
+    <button type="button" class="nguy-hiem" data-test="thu-hoi-the" (click)="thuHoiThe()" [disabled]="dangChay()">Thu hồi thẻ {{ trangThai()?.maThe }}</button>
   </section>
 }
 

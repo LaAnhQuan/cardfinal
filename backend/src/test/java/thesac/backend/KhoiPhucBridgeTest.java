@@ -49,7 +49,7 @@ class KhoiPhucBridgeTest {
 
     private static DichVuThe theCoHoSoBiKhoaPin() {
         DichVuThe dv = DichVuTheTest.moi();
-        Map<String, Object> ph = dv.phatHanh("EV000001", modServerHex);
+        Map<String, Object> ph = dv.phatHanh("001260000011", modServerHex);
         assertEquals(true, ph.get("coKhoiPhuc"));
         dv.xacThucPin("111111");
         dv.ghiHoSo(DichVuTheTest.hoSoMau());
@@ -66,9 +66,9 @@ class KhoiPhucBridgeTest {
         DichVuThe dv = theCoHoSoBiKhoaPin();
         byte[] modThe = Hex.tu((String) dv.khoaCongKhai().get("modulus"));
         Map<String, Object> d = dv.layDuLieuKhoiPhuc();
-        assertEquals("EV000001", d.get("maThe"));
+        assertEquals("001260000011", d.get("maThe"));
         assertEquals(288, ((String) d.get("duLieuThe")).length());
-        String[] sv = serverLam((String) d.get("duLieuThe"), modThe, "EV000001");
+        String[] sv = serverLam((String) d.get("duLieuThe"), modThe, "001260000011");
         dv.napKhoaKhoiPhuc(sv[0], sv[1]);
 
         assertEquals("CHO_DOI_PIN", dv.trangThai().get("tenTrangThai"));
@@ -82,7 +82,7 @@ class KhoiPhucBridgeTest {
     void chuKySaiThiBao409() throws Exception {
         DichVuThe dv = theCoHoSoBiKhoaPin();
         byte[] modThe = Hex.tu((String) dv.khoaCongKhai().get("modulus"));
-        String[] sv = serverLam((String) dv.layDuLieuKhoiPhuc().get("duLieuThe"), modThe, "EV000002");
+        String[] sv = serverLam((String) dv.layDuLieuKhoiPhuc().get("duLieuThe"), modThe, "001260000029");
         LoiThe e = DichVuTheTest.loi(() -> dv.napKhoaKhoiPhuc(sv[0], sv[1]));
         assertEquals(409, e.http);
         assertTrue(e.getMessage().contains("chữ ký server"));
@@ -95,12 +95,12 @@ class KhoiPhucBridgeTest {
         DichVuThe dv = DichVuTheTest.moi();
         assertEquals(409, DichVuTheTest.loi(dv::layDuLieuKhoiPhuc).http); // the trang
         assertEquals(400, DichVuTheTest.loi(() -> dv.napKhoaKhoiPhuc("ab", "cd")).http);
-        assertEquals(400, DichVuTheTest.loi(() -> dv.phatHanh("EV000001", "1234")).http);
-        assertEquals(400, DichVuTheTest.loi(() -> dv.phatHanh("EV000001", "00".repeat(128))).http);
+        assertEquals(400, DichVuTheTest.loi(() -> dv.phatHanh("001260000011", "1234")).http);
+        assertEquals(400, DichVuTheTest.loi(() -> dv.phatHanh("001260000011", "00".repeat(128))).http);
     }
 
     @Test
     void phatHanhKhongKhoaServerThatThiKhongKhoiPhucDuoc() {
-        assertEquals(false, DichVuTheTest.moi().phatHanh("EV000001").get("coKhoiPhuc"));
+        assertEquals(false, DichVuTheTest.moi().phatHanh("001260000011").get("coKhoiPhuc"));
     }
 }

@@ -45,10 +45,10 @@ class XacThucTheTest extends HoTroTest {
 
     /** The ky "EVA1" | ma the | R (giong applet, lenh AUTHENTICATE). */
     private static String ky(TheMau t, String maThe, String rHex) throws Exception {
-        byte[] m = new byte[28];
+        byte[] m = new byte[32];
         System.arraycopy("EVA1".getBytes(StandardCharsets.US_ASCII), 0, m, 0, 4);
-        System.arraycopy(maThe.getBytes(StandardCharsets.US_ASCII), 0, m, 4, 8);
-        System.arraycopy(HexFormat.of().parseHex(rHex), 0, m, 12, 16);
+        System.arraycopy(maThe.getBytes(StandardCharsets.US_ASCII), 0, m, 4, 12);
+        System.arraycopy(HexFormat.of().parseHex(rHex), 0, m, 16, 16);
         Signature s = Signature.getInstance("SHA256withRSA");
         s.initSign(t.khoa().getPrivate());
         s.update(m);
@@ -119,7 +119,7 @@ class XacThucTheTest extends HoTroTest {
 
     @Test
     void theChuaDangKyThi404() throws Exception {
-        goiPost("/api/xac-thuc-the/thach-thuc", Map.of("maThe", "EV999998"), 404);
+        goiPost("/api/xac-thuc-the/thach-thuc", Map.of("maThe", "096999999988"), 404);
         goiPost("/api/xac-thuc-the/thach-thuc", Map.of("maThe", "ABC"), 400);
     }
 

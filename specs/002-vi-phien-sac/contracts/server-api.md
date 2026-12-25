@@ -77,7 +77,7 @@ nhân hết rồi mới chia một lần.
 
 | API | Vào | Ra |
 |---|---|---|
-| `POST /bien-nhan` | `{ "hex": "46 hoặc 174 byte" }` | `ketQua`: `HOP_LE` \| `DA_NHAN` \| `CAN_XEM`, `ghiChu`, `soDuServer` |
+| `POST /bien-nhan` | `{ "hex": "50 hoặc 178 byte" }` (phiên bản 2) | `ketQua`: `HOP_LE` \| `DA_NHAN` \| `CAN_XEM`, `ghiChu`, `soDuServer` |
 
 Lỗi 400: hex sai độ dài, phiên bản ≠ 1, loại lạ; 404: mã thẻ lạ. Thứ tự đối soát: TK bước 1 mục 8.5.
 Chữ ký (128 byte cuối) **bắt buộc** (sau họp 16/12): server kiểm SHA256withRSA bằng khóa công khai của thẻ ngay sau
@@ -101,8 +101,8 @@ lưu biên nhận, không đổi số dư**, ghi nhật ký `CANH_BAO`. Biên nh
 | `GET /nhat-ky/kiem` | – | `hopLe, soDong, dongSai?, lyDo?` |
 
 **Nhật ký (bảng `nhat_ky`, V8):** chỉ thêm, không có API sửa/xóa. Ghi trong cùng transaction với nghiệp vụ. Loại:
-`PHAT_HANH, TAO_LENH_NAP, HUY_LENH_NAP, NAP, SAC, NANG_HANG, KHOA_THE, MO_THE, KHOI_PHUC, TAI_KHOAN, TRAM, BANG_GIA,
-CANH_BAO`. Chuỗi băm `hash = SHA-256(hash dòng trước ‖ lúc ‖ loại ‖ mã thẻ ‖ người ‖ nội dung)`, dòng đầu nối với 64 số
+`PHAT_HANH, TAO_LENH_NAP, HUY_LENH_NAP, NAP, SAC, NANG_HANG, KHOA_THE, MO_THE, KHOI_PHUC, CAP_LAI, THU_HOI, HOAN_TIEN,
+TAI_KHOAN, TRAM, BANG_GIA, CANH_BAO`. Chuỗi băm `hash = SHA-256(hash dòng trước ‖ lúc ‖ loại ‖ mã thẻ ‖ người ‖ nội dung)`, dòng đầu nối với 64 số
 0; `nhat_ky_dau.hash_cuoi` giữ hash dòng cuối (phát hiện xóa đuôi) và là khóa `SELECT … FOR UPDATE` để ghi đồng thời
 không rẽ nhánh. Sửa/xóa thẳng trong CSDL → `/nhat-ky/kiem` báo dòng đầu tiên sai.
 
@@ -139,3 +139,25 @@ Biên nhận của thẻ đã báo mất vẫn được đối soát (tiền đ�
 | `GET /the/{maThe}`, `POST /bien-nhan` | x | x | x | |
 | `/cua-toi/**` | | | | x |
 | `GET /tram/{maTram}`, `/toi` | x | x | x | x |
+
+## Mã thẻ 12 số, cấp lại và thu hồi thẻ (7b, 25/12/2026; Flyway V9, V10)
+
+**Mã thẻ** `TTT NN SSSSSS K`: mã tỉnh theo CCCD (bảng `tinh`, 34 tỉnh/thành), năm cấp 2 số, số thứ tự 6 số theo
+(tỉnh, năm) trong bảng `cap_ma_the` (khóa dòng `FOR UPDATE`, không trùng, không dùng lại), số kiểm Luhn. Mã cũ `EV…`
+không còn hợp lệ (400).
+
+| API | Vào | Ra / quy tắc | Vai trò |
+|---|---|---|---|
+| `GET /the/tinh` | – | `tinh[]`: `maTinh, ten` | nội bộ |
+| `POST /the/cap-ma` | `{ maTinh }` | `maThe` (400 tỉnh lạ; 409 hết số trong năm) | QUẦY |
+| `POST /cap-lai` | `{ maTheCu, lyDo }` | tạo yêu cầu `CHO_DUYET`; 409 thẻ đã cấp lại/thu hồi hoặc đã có yêu cầu mở; 400 lý do trống | QUẦY |
+| `GET /cap-lai?trangThai=` | `CHO_DUYET \| DA_DUYET \| TU_CHOI \| DA_XONG` | `yeuCau[]`: `id, maTheCu, lyDo, trangThai, nguoiTao, taoLuc, nguoiDuyet, ghiChuDuyet, soDuChuyen, maTheMoi, maLenhChuyen` | QUẦY |
+| `GET /cap-lai/{id}/ho-so` | – | hồ sơ chủ thẻ (ghi lại lên thẻ mới; ảnh chụp mới, server không lưu ảnh) | QUẦY |
+| `POST /cap-lai/{id}/duyet` \| `/tu-choi` | `{ ghiChu? }` | người duyệt ≠ người tạo (409). Duyệt: 409 nếu thẻ cũ còn phiên mở; hủy lệnh nạp `TAO`; thẻ cũ `DA_CAP_LAI`; chốt `soDuChuyen` | ADMIN |
+| `POST /cap-lai/{id}/the-moi` | `{ maThe, khoaCongKhai (base64 128) }` | yêu cầu phải `DA_DUYET`, chưa có thẻ mới. Thẻ mới cùng chủ thẻ, giữ hạng, `capLaiTu`; thẻ cũ số dư 0, `capLaiSang`; tạo lệnh nạp `CHUYEN_THE` = số dư cũ. Ra `maThe, maLenh (null nếu 0 đ), soTien` | QUẦY |
+| `POST /cap-lai/{id}/hoan-tat` | – | 409 nếu lệnh `CHUYEN_THE` chưa `DA_NAP` (chưa có biên nhận ký số của thẻ mới) → `DA_XONG` | QUẦY |
+| `POST /the/{maThe}/thu-hoi` | `{ nonce (hex 16), hoanTien? }` | 409 nếu còn phiên mở, hoặc số dư > 0 mà không `hoanTien` (hoàn tiền: nhật ký `HOAN_TIEN`, số dư 0). Hủy lệnh nạp chờ; thẻ `THU_HOI`; ký SHA256withRSA `"EVX1" \| mã thẻ \| nonce` bằng khóa riêng server → `chuKy` hex. Ký lại được | ADMIN |
+
+- Trạng thái thẻ thêm `DA_CAP_LAI`, `THU_HOI`: không nạp, không mở phiên, không mở khóa (409), không vào danh sách đen.
+- Lệnh nạp `CHUYEN_THE` chỉ do `/cap-lai/{id}/the-moi` tạo; `POST /lenh-nap` với `CHUYEN_THE` → 400.
+- Biên nhận của thẻ `DA_CAP_LAI`/`THU_HOI` đến muộn: chữ ký vẫn kiểm, lưu `CAN_XEM`, ghi chú "… không đổi số dư".

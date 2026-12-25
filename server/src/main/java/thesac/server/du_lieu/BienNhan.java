@@ -21,7 +21,7 @@ public class BienNhan {
     private Long id;
 
     @JdbcTypeCode(SqlTypes.CHAR)
-    @Column(name = "ma_the", length = 8, nullable = false)
+    @Column(name = "ma_the", length = 12, nullable = false)
     private String maThe;
 
     @Column(name = "counter", nullable = false)
@@ -52,7 +52,7 @@ public class BienNhan {
     @Column(name = "thoi_diem", nullable = false)
     private long thoiDiem;
 
-    @Column(name = "du_lieu_goc", length = 46, nullable = false)
+    @Column(name = "du_lieu_goc", length = 50, nullable = false)
     private byte[] duLieuGoc;
 
     @Column(name = "chu_ky", length = 128)

@@ -88,7 +88,7 @@ class DoiSoatNapTest extends HoTroTest {
         String ma = taoThe();
         long lenh = taoLenh(ma, 100_000);
         byte[] bn = BienNhanMau.nap(ma, 1, lenh, 100_000, 100_000, 0);
-        goiPost("/api/bien-nhan", Map.of("hex", BienNhanMau.hexTho(bn)), 200);           // 46 byte tran
+        goiPost("/api/bien-nhan", Map.of("hex", BienNhanMau.hexTho(bn)), 200);           // 50 byte tran
         goiPost("/api/bien-nhan", Map.of("hex", BienNhanMau.hexTho(BienNhanMau.khongKy(bn))), 200);
         assertEquals(0, bienNhanRepo.countByMaThe(ma));
         assertEquals(0, theRepo.findById(ma).orElseThrow().getSoDu());
@@ -102,14 +102,14 @@ class DoiSoatNapTest extends HoTroTest {
         goiPost("/api/bien-nhan", Map.of("hex", BienNhanMau.hex(bn) + "00"), 400);         // 47 byte
         goiPost("/api/bien-nhan", Map.of("hex", "ZZ" + BienNhanMau.hex(bn).substring(2)), 400);
         goiPost("/api/bien-nhan", Map.of(), 400);
-        gui(BienNhanMau.dung(2, 1, ma, 1, 1, 0, 1000, 0, 1000, 0, 1), 400);   // phien ban 2
-        gui(BienNhanMau.dung(1, 3, ma, 1, 1, 0, 1000, 0, 1000, 0, 1), 400);   // loai la
+        gui(BienNhanMau.dung(1, 1, ma, 1, 1, 0, 1000, 0, 1000, 0, 1), 400);   // phien ban 1 (ma the 8 byte cu)
+        gui(BienNhanMau.dung(2, 3, ma, 1, 1, 0, 1000, 0, 1000, 0, 1), 400);   // loai la
         assertEquals(0, bienNhanRepo.countByMaThe(ma));
     }
 
     @Test
     void maTheLa404() throws Exception {
-        gui(BienNhanMau.nap("EV999997", 1, 1, 1000, 1000, 0), 404);
+        gui(BienNhanMau.nap("096999999970", 1, 1, 1000, 1000, 0), 404);
     }
 
     // ---- T062: gui lai, cung counter khac byte, lenh HUY ----

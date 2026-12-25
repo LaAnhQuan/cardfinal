@@ -155,6 +155,12 @@ public class MatMa
 		khoaThe.genKeyPair();
 	}
 
+	// REVOKE: xoa khoa rieng cua the (ISSUE lan sau sinh cap moi).
+	void xoaKhoaThe()
+	{
+		khoaThe.getPrivate().clearKey();
+	}
+
 	// Ghi modulus khoa cong khai cua the vao buf, tra ve so byte
 	short layKhoaCongKhai(byte[] buf, short vt)
 	{
@@ -197,7 +203,8 @@ public class MatMa
 
 	// ===== Dot 2: khoi phuc master key K khi quen PIN =====
 
-	private static final byte[] NHAN_KHOI_PHUC = { 'E', 'V', 'R', '1' };
+	static final byte[] NHAN_KHOI_PHUC = { 'E', 'V', 'R', '1' };
+	static final byte[] NHAN_THU_HOI = { 'E', 'V', 'X', '1' };
 
 	// Ban du phong = RSA-PKCS1(khoa cong khai server, K). K dang o ram[64..80). Ghi 128 byte vao ra[vt..).
 	// Chi server (giu khoa rieng) mo duoc; ban nay nam tren the, khong luu o CSDL.
@@ -207,15 +214,15 @@ public class MatMa
 		rsaPkcs1.doFinal(ram, VT_K, (short) 16, ra, vt);
 	}
 
-	// Kiem chu ky server (SHA256withRSA) tren "EVR1" | ma the 8 | nonce 16 | K ma bang khoa the 128.
+	// Kiem chu ky server (SHA256withRSA) tren nhan 4 | ma the 12 | tam[vt..vt+dai).
+	//   Khoi phuc: "EVR1" | ma the | nonce 16 | K ma bang khoa the 128.  Thu hoi: "EVX1" | ma the | nonce 16.
 	// Dung ram[0..128) lam EM mong doi va kdf[0..128) lam ket qua RSA; xoa ca hai truoc khi tra.
-	boolean kiemChuKyServer(byte[] maThe, byte[] tam, short vtNonce, short vtKhoaMoi, byte[] chuKy, short vtChuKy)
+	boolean kiemChuKyServer(byte[] nhan, byte[] maThe, byte[] tam, short vt, short daiDl, byte[] chuKy, short vtChuKy)
 	{
 		sha.reset();
-		sha.update(NHAN_KHOI_PHUC, (short) 0, (short) 4);
+		sha.update(nhan, (short) 0, (short) 4);
 		sha.update(maThe, (short) 0, Ma.DAI_MA_THE);
-		sha.update(tam, vtNonce, Ma.DAI_NONCE);
-		sha.doFinal(tam, vtKhoaMoi, Ma.DAI_KHOA_RSA, ram, (short) 96);
+		sha.doFinal(tam, vt, daiDl, ram, (short) 96);
 		// EM = 00 01 FF..FF(74) 00 | DigestInfo 19 | bam 32 (bam da o ram[96..128))
 		ram[0] = 0;
 		ram[1] = 1;

@@ -22,7 +22,7 @@ import thesac.server.du_lieu.ThachThucRepository;
 /**
  * Xac thuc THE bang challenge-response (hop 16/12, muc 1):
  * 1. Server sinh R (16 byte ngau nhien), luu kem han dung.
- * 2. Bridge chuyen R xuong the; the ky M = "EVA1" | ma the 8 | R bang khoa rieng (SHA256withRSA).
+ * 2. Bridge chuyen R xuong the; the ky M = "EVA1" | ma the 12 | R bang khoa rieng (SHA256withRSA).
  * 3. Server kiem chu ky bang the.khoa_cong_khai (luu trong MySQL luc dang ky the). R chi dung mot lan.
  * Server la noi sinh va cham challenge, nen sua phan mem o may tram cung khong qua mat duoc.
  */
@@ -91,12 +91,12 @@ public class DichVuXacThucThe {
         return m;
     }
 
-    /** Thong diep the ky: "EVA1" | ma the 8 | R 16 (28 byte). */
+    /** Thong diep the ky: "EVA1" | ma the 12 | R 16 (32 byte). */
     static byte[] thongDiep(String maThe, byte[] r) {
-        byte[] m = new byte[28];
+        byte[] m = new byte[32];
         System.arraycopy("EVA1".getBytes(StandardCharsets.US_ASCII), 0, m, 0, 4);
-        System.arraycopy(maThe.getBytes(StandardCharsets.US_ASCII), 0, m, 4, 8);
-        System.arraycopy(r, 0, m, 12, 16);
+        System.arraycopy(maThe.getBytes(StandardCharsets.US_ASCII), 0, m, 4, 12);
+        System.arraycopy(r, 0, m, 16, 16);
         return m;
     }
 

@@ -3,6 +3,7 @@
   <button type="button" [class.dang]="tab() === 'the'" (click)="chonTab('the')">Thẻ</button>
   <button type="button" [class.dang]="tab() === 'bien-nhan'" (click)="chonTab('bien-nhan')">Đối soát biên nhận</button>
   <button type="button" data-test="tab-khoi-phuc" [class.dang]="tab() === 'khoi-phuc'" (click)="chonTab('khoi-phuc')">Khôi phục PIN</button>
+  <button type="button" data-test="tab-cap-lai" [class.dang]="tab() === 'cap-lai'" (click)="chonTab('cap-lai')">Cấp lại thẻ</button>
   <button type="button" data-test="tab-tram" [class.dang]="tab() === 'tram'" (click)="chonTab('tram')">Trạm &amp; giá</button>
   <button type="button" data-test="tab-den" [class.dang]="tab() === 'danh-sach-den'" (click)="chonTab('danh-sach-den')">Danh sách đen</button>
   <button type="button" data-test="tab-thong-ke" [class.dang]="tab() === 'thong-ke'" (click)="chonTab('thong-ke')">Thống kê</button>
@@ -46,7 +47,7 @@
           </select>
         </label>
         @if (moi.vaiTro === 'CHU_THE') {
-          <label>Mã thẻ của chủ thẻ <input name="maThe" [(ngModel)]="moi.maThe" placeholder="EV000123" autocomplete="off"></label>
+          <label>Mã thẻ của chủ thẻ <input name="maThe" [(ngModel)]="moi.maThe" placeholder="001260001233" autocomplete="off"></label>
         }
         <button type="submit">Tạo</button>
       </form>
@@ -63,7 +64,9 @@
               <td>{{ tenHang[t.hang] }}</td><td>{{ t.counterCuoi }}</td>
               <td>@if (t.trangThai === 'BAO_MAT') { Đã báo mất
                 <button type="button" class="phu" (click)="moKhoaThe(t.maThe)">Mở lại</button> }
-                @else if (t.trangThai === 'KHOA') { <span class="kq-CAN_XEM">Danh sách đen</span> } @else { Đang dùng }</td></tr>
+                @else if (t.trangThai === 'KHOA') { <span class="kq-CAN_XEM">Danh sách đen</span> }
+                @else if (t.trangThai === 'DA_CAP_LAI') { Đã cấp lại } @else if (t.trangThai === 'THU_HOI') { Đã thu hồi }
+                @else { Đang dùng }</td></tr>
           } @empty { <tr><td colspan="7">Chưa có thẻ.</td></tr> }
         </tbody>
       </table>
@@ -88,6 +91,29 @@
                 <button type="button" class="phu" (click)="duyetKhoiPhuc(y, false)">Từ chối</button>
               }</td></tr>
           } @empty { <tr><td colspan="7">Không có yêu cầu.</td></tr> }
+        </tbody>
+      </table>
+    </section>
+  }
+  @case ('cap-lai') {
+    <section data-test="ds-cap-lai">
+      <h2>Yêu cầu cấp lại thẻ</h2>
+      <p class="goi-y">Duyệt thì thẻ cũ ngừng dùng ngay, số dư server được chốt để chuyển sang thẻ mới. Người duyệt phải
+        khác người tạo. Không duyệt được khi thẻ cũ còn phiên sạc chưa xong.</p>
+      <label class="chon"><input type="checkbox" [(ngModel)]="chiCapLaiChoDuyet" (change)="taiLai()"> Chỉ yêu cầu chờ duyệt</label>
+      <label class="chon">Ghi chú khi duyệt/từ chối <input name="ghiChuCapLai" [(ngModel)]="ghiChuDuyet" maxlength="200"></label>
+      <table>
+        <thead><tr><th>#</th><th>Thẻ cũ</th><th>Lý do</th><th>Người tạo</th><th>Trạng thái</th><th>Số dư chuyển</th><th>Thẻ mới</th><th></th></tr></thead>
+        <tbody>
+          @for (y of dsCapLai(); track y.id) {
+            <tr><td>{{ y.id }}</td><td>{{ y.maTheCu }}</td><td>{{ y.lyDo }}</td><td>{{ y.nguoiTao }}</td>
+              <td>{{ tenCapLai[y.trangThai] }}</td><td>{{ y.soDuChuyen === null ? '—' : tien(y.soDuChuyen) }}</td>
+              <td>{{ y.maTheMoi ?? '—' }}</td>
+              <td>@if (y.trangThai === 'CHO_DUYET') {
+                <button type="button" data-test="duyet-cap-lai" (click)="duyetCapLai(y, true)">Duyệt</button>
+                <button type="button" class="phu" (click)="duyetCapLai(y, false)">Từ chối</button>
+              }</td></tr>
+          } @empty { <tr><td colspan="8">Không có yêu cầu.</td></tr> }
         </tbody>
       </table>
     </section>
@@ -147,7 +173,7 @@
       <p class="goi-y">Thẻ trong danh sách đen không nạp được, không mở phiên sạc được, trạm từ chối khi cắm thẻ.
         Chỉ admin mở lại được. Mọi lần khóa/mở đều ghi nhật ký.</p>
       <form (ngSubmit)="khoaThe()" class="luoi">
-        <label>Mã thẻ <input name="maTheKhoa" [(ngModel)]="khoaMoi.maThe" placeholder="EV000123" autocomplete="off"></label>
+        <label>Mã thẻ <input name="maTheKhoa" [(ngModel)]="khoaMoi.maThe" placeholder="001260001233" autocomplete="off"></label>
         <label>Lý do <input name="lyDoKhoa" [(ngModel)]="khoaMoi.lyDo" maxlength="200"></label>
         <div><button type="submit" data-test="khoa-the">Khóa thẻ</button></div>
       </form>

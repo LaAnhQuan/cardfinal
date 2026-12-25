@@ -72,7 +72,7 @@ class XacThucTest {
         TheGia the = DuLieuMau.theDaPhatHanh();
         PublicKey k = khoaCongKhai(the);
         the.gui(AUTH, r(1), 128);
-        assertFalse(kiem(k, "EV000002", r(1), the.duLieu()));
+        assertFalse(kiem(k, "001260000029", r(1), the.duLieu()));
     }
 
     @Test

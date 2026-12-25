@@ -38,6 +38,9 @@ public class DichVuNhatKy {
     public static final String TRAM = "TRAM";
     public static final String BANG_GIA = "BANG_GIA";
     public static final String CANH_BAO = "CANH_BAO";
+    public static final String CAP_LAI = "CAP_LAI";
+    public static final String THU_HOI = "THU_HOI";
+    public static final String HOAN_TIEN = "HOAN_TIEN";
 
     static final String HASH_DAU = "0".repeat(64);
     private static final DateTimeFormatter DINH_DANG = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS");
